@@ -1,5 +1,5 @@
 
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db } from "../db.js"
 import { titles } from "../schema/titles.schema.js"
 
@@ -8,16 +8,22 @@ async function insert_titles(titlesInfo: {
     description?: string
 }[]) {
 
-    await db.insert(titles)
-        .values( titlesInfo )
-        .onConflictDoNothing();
+    return await db.insert(titles)
+      .values( titlesInfo )
+      .onConflictDoUpdate({
+        target: titles.name,
+        set: {
+          name: sql`${titles.name}`
+        }
+      })
+      .returning();
 }
 
-export async function seeding_titles(): Promise<string | null> {
+export async function seeding_titles() {
 
     console.log("seeding title database");
 
-    await insert_titles([
+    const result = await insert_titles([
 
       // DEFAULT
       {
@@ -108,15 +114,24 @@ export async function seeding_titles(): Promise<string | null> {
 
     ])
 
-    const [foundDefaultTitle] = await db.select()
-      .from(titles)
-      .where(eq(titles.name, "Poker Rookie"))
-      .limit(1)
+    const map = new Map<string, string>();
+
+    result.map((value) => {
+      map.set(value.name, value.id);
+    })
+
+
+    // const [foundDefaultTitle] = await db.select()
+    //   .from(titles)
+    //   .where(eq(titles.name, "Poker Rookie"))
+    //   .limit(1)
 
     console.log("seeding title database successfully");
 
-    if (!foundDefaultTitle) {
-        return null;
+    const foundDefaultTitle = map.get("Poker Rookie");
+
+    return {
+      foundDefaultTitleId: foundDefaultTitle ?? null,
+      titlesMap: map
     }
-    return foundDefaultTitle.id
 }

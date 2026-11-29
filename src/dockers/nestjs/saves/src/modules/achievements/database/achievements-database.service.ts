@@ -194,6 +194,23 @@ export class AchievementsDatabaseService {
         return result;
     }
 
+    async findByName(name: string) {
+        const result = await this.db.query.achievements.findFirst({
+            where: {
+                name: name
+            }
+        })
+
+        if (!result) {
+            throw errorWithCode(
+                HttpStatus.NOT_FOUND,
+                "target achievement name is not found",
+            )
+        }
+
+        return result;
+    }
+
     async giveUserAchievement(userId: string, achievementId: string) {
         try {
 

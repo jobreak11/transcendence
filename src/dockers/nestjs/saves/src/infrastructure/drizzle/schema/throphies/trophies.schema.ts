@@ -7,7 +7,7 @@ export const trophies = pgTable("trophies", {
 
     id: uuid("id").primaryKey().$defaultFn(() => uuidv7()),
 
-    name: varchar("name", { length: 100 }).notNull(),
+    name: varchar("name", { length: 100 }).notNull().unique(),
 
     description: text("description"),
 

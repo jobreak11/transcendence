@@ -6,6 +6,7 @@ WORKDIR /app
 COPY ./saves ./saves
 COPY ./entrypoint.sh ./entrypoint.sh
 COPY ./pnpm-lock.yaml ./pnpm-lock.yaml
+COPY ./pnpm-workspace.yaml ./pnpm-workspace.yaml
 COPY ./package.json ./package.json
 COPY ./healthcheckscript.sh ./healthcheckscript.sh
 RUN chmod +x ./entrypoint.sh ./healthcheckscript.sh

@@ -11,7 +11,7 @@ export const achievements = pgTable("achievements", {
 
     id: uuid("id").primaryKey().$defaultFn(() => uuidv7()),
 
-    name: varchar("name", { length: 200 }).notNull(),
+    name: varchar("name", { length: 200 }).notNull().unique(),
 
     description: text("description"),
 

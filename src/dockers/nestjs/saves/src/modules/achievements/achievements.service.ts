@@ -3,6 +3,8 @@ import { AchievementsDatabaseService } from "./database/achievements-database.se
 import { AchievementCreateDto } from "./database/dtos/achievement-create.dto.js";
 import { AchievementUpdateDto } from "./database/dtos/achievement-update.dto.js";
 import { UserService } from "../user/user.service.js";
+import { NotificationGatewayService } from "../../api/websocket/main-gateway/notification-gateway/notification-gateway.service.js";
+import { NotificationType } from "../../api/websocket/main-gateway/notification-gateway/dtos/send-notification.dto.js";
 
 @Injectable()
 export class AchievementsService {
@@ -12,6 +14,7 @@ export class AchievementsService {
     
     constructor (
         private readonly achievementsDatabaseService: AchievementsDatabaseService,
+        private readonly notificationGatewayService: NotificationGatewayService,
         private readonly userService: UserService,
     ) {
 
@@ -55,14 +58,34 @@ export class AchievementsService {
         return this.achievementsDatabaseService.update(achievementId, updateDto);
     }
 
+    async giveUserAchievementByName(userId: string, achievementName: string) {
+        const foundAchievement =  await this.achievementsDatabaseService.findByName(achievementName);
+
+        return await this.giveUserAchievement(userId, foundAchievement.id);
+    }
+
     async giveUserAchievement(userId: string, achievementId: string)  {
 
-        await Promise.all([
+        const [userData, achievementData] = await Promise.all([
             this.userService.findOne(userId),
             this.findOne(achievementId)
         ]);
 
-        return this.achievementsDatabaseService.giveUserAchievement(userId, achievementId);
+        const result = await this.achievementsDatabaseService.giveUserAchievement(userId, achievementId);
+
+        this.notificationGatewayService.sendNotification(
+            userId,
+            {
+                name: "New Achievement Unlocked!",
+                description: `'${achievementData.name} has been unlocked.'`,
+                imageUrl: null,
+                notificationType: NotificationType.ACHIEVEMENT,
+                timestamp: new Date(),
+                optionalData: achievementData
+            }
+        )
+
+        return result;
     }
 
     async revokeUserAchievement(userId: string, achievementId: string) {

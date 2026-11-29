@@ -62,7 +62,6 @@ export class LobbyGateway implements OnGatewayInit, OnGatewayConnection, OnGatew
   ) {
 
     await this.lobbyGatewayService.userReady(client.data.user, body.lobbyPinId);
-
   }
 
 }

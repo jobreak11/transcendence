@@ -63,6 +63,7 @@ if [ ! -d "./node_modules" ] || [ -z "$(ls -A ./node_modules)" ]; then
   # 2. Copy the locked package.json and pnpm-lock.yaml from /app
   run_suexec ${USER_ID} ${GROUP_ID} cp /app/package.json "${NEXTJS_DIR}/package.json"
   run_suexec ${USER_ID} ${GROUP_ID} cp /app/pnpm-lock.yaml "${NEXTJS_DIR}/pnpm-lock.yaml"
+  run_suexec ${USER_ID} ${GROUP_ID} cp /app/pnpm-workspace.yaml "${NEXTJS_DIR}/pnpm-workspace.yaml"
   # If you also use a pnpm-workspace.yaml for Next.js, uncomment the line below:
   # [ -f /app/pnpm-workspace.yaml ] && run_suexec ${USER_ID} ${GROUP_ID} cp /app/pnpm-workspace.yaml "${NEXTJS_DIR}/pnpm-workspace.yaml"
 

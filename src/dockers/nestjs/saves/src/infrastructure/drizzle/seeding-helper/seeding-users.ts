@@ -7,13 +7,23 @@ import { UserDto } from "../schema/users/user.dto.js"
 import { user_titles } from "../schema/user_titles.schema.js"
 import { eq, inArray, sql } from "drizzle-orm"
 import { titles } from "../schema/titles.schema.js"
+import { user_trophies } from "../schema/user_trophies/user_trophies.schema.js"
+import { user_achievements } from "../schema/user_achievements/user_achievements.schema.js"
 
-async function insert_users(usersInfo: {
+interface UsersInfoDto {
     email: string,
     password: string,
     role: Role,
-    displayedName?: string
-}[], defaultTitleId: string | null) {
+    displayedName?: string,
+
+    // to give to this user
+    titleIds: string[],
+    trophyIds: string[],
+    achievementIds: string[],
+
+}
+
+async function insert_users_raw(usersInfo: UsersInfoDto[], defualtTitleId: string | null) {
 
     if (usersInfo.length === 0) {
         return ;
@@ -41,10 +51,6 @@ async function insert_users(usersInfo: {
         })
         .returning();
 
-    if (result.length === 0) {
-        return ;
-    }
-
     const resultCoupled = result.map((value) => {
 
         const found = usersInfo.find((user) => user.email === value.email);
@@ -54,72 +60,125 @@ async function insert_users(usersInfo: {
         }
 
         return {
-            userId: value.id,
-            displayName: found.displayedName
+            userResult: value,
+            userInfo: found
         }
     })
     // create user profile 
 
-    const userProfiles = await db.insert(user_profiles)
-        .values(
-            resultCoupled
-        )
-        .onConflictDoNothing()
-        .returning()
+    await Promise.all(
+        resultCoupled.map(async (user) => {
 
-    if (defaultTitleId) {
-       const [foundTitle] = await db.select().from(titles).where(eq(titles.id, defaultTitleId)).limit(1);
+            const [profile] = await db.insert(user_profiles)
+                .values({
+                    userId: user.userResult.id,
+                    displayName: user.userInfo.displayedName
+                })
+                .onConflictDoUpdate({
+                    target: user_profiles.userId,
+                    set: {
+                        activeTitleId: sql`${user_profiles.activeTitleId}`
+                    }
+                })
+                .returning()
 
-        if (foundTitle) {
 
-            const insertUsersTitles = resultCoupled.map((value) => {
-                return {
-                    userId: value.userId,
-                    titleId: defaultTitleId
-                }
-            })
+            if (user.userInfo.titleIds.length !== 0) {
 
-            await db.insert(user_titles)
-                .values(insertUsersTitles)
-                .onConflictDoNothing()
-
-            await db.update(user_profiles)
-                .set({activeTitleId: defaultTitleId})
-                .where(inArray(user_profiles.userId, insertUsersTitles.map((value) => value.userId)))
-                .catch(() => {})
-
-        }
-    }
-
-}
-
-async function insert_admin() {
-
-    const email = process.env.TRANSCENDENCE_ADMIN_USER_EMAIL ?? "";
-    const password = process.env.TRANSCENDENCE_ADMIN_PASSWORD ?? "";
-    const role = Role.ADMIN;
-    const displayedName = "ADMIN" ;
-
-    const hashed = await argon2.hash(password);
-
-    await db.insert(users)
-        .values({
-            email: email,
-            password: hashed,
-            role: role,
-        })
-        .onConflictDoUpdate({
-            target: users.email,
-            set: {
-                password: hashed
+                await db.insert(user_titles)
+                    .values(
+                        user.userInfo.titleIds.map((titleId) => {
+                            return {
+                                userId: user.userResult.id,
+                                titleId: titleId
+                            }
+                        })
+                    )
+                    .onConflictDoNothing();
+                // default title will be set to the first element
+            
             }
-        });
+
+            if (defualtTitleId && profile && profile.activeTitleId === null) {
+                await db.update(user_profiles)
+                    .set({
+                        activeTitleId: defualtTitleId
+                    })
+                    .where(eq(user_profiles.userId, user.userResult.id))
+            }
+
+            if (user.userInfo.trophyIds.length !== 0) {
+                await db.insert(user_trophies)
+                    .values(
+                        user.userInfo.trophyIds.map((trophyId) => {
+                            return {
+                                userId: user.userResult.id,
+                                trophyId: trophyId
+                            }
+                        })
+                    )
+                    .onConflictDoNothing()
+            }
+
+            if (user.userInfo.achievementIds.length !== 0) {
+                await db.insert(user_achievements)
+                    .values(
+                        user.userInfo.achievementIds.map((achievementId) => {
+                            return {
+                                userId: user.userResult.id,
+                                achievementId: achievementId
+                            }
+                        })
+                    )
+                    .onConflictDoNothing()
+            }
+
+        })
 
 
-    
+    )
+
 }
 
-export async function seeding_users(defaultTitleId: string | null) {
+interface DataMapDto {
+    titleMap: Map<string,string>;
+    trophyMap: Map<string,string>;
+    achievementMap: Map<string,string>;
+}
+
+interface UsersInfoButNameDto {
+    email: string,
+    password: string,
+    role: Role,
+    displayedName?: string,
+
+    // to give to this user
+    titleNames: string[],
+    trophyNames: string[],
+    achievementNames: string[]
+}
+
+async function insert_users(
+    usersInfo: UsersInfoButNameDto[],
+    map: DataMapDto, defaultTitleId: string | null
+) {
+    await insert_users_raw(
+        usersInfo.map((userInfo): UsersInfoDto => {
+            const {titleNames, trophyNames, achievementNames, ...extracted} = userInfo;
+            const titleIds = [...titleNames, "Poker Rookie"].map((titleName) => map.titleMap.get(titleName)).filter((value) => value !== undefined);
+            const trophyIds = trophyNames.map((trophyName) => map.trophyMap.get(trophyName)).filter((value) => value !== undefined);
+            const achievementIds = achievementNames.map((achievementName) => map.achievementMap.get(achievementName)).filter((value) => value !== undefined);
+            return {
+                ...extracted,
+                titleIds: titleIds,
+                trophyIds: trophyIds,
+                achievementIds: achievementIds
+            }
+        }), defaultTitleId
+    )
+}
+
+export async function seeding_users(titleMap: Map<string,string>, trophyMap: Map<string,string>, achievementMap: Map<string,string>, defaultTitleId: string | null) {
 
     console.log("seeding user database");
 
@@ -128,9 +187,17 @@ export async function seeding_users(defaultTitleId: string | null) {
             email: process.env.TRANSCENDENCE_ADMIN_USER_EMAIL ?? "",
             password: process.env.TRANSCENDENCE_ADMIN_PASSWORD ?? "",
             role: Role.ADMIN,
-            displayedName: "ADMIN"
-        }
-    ], defaultTitleId);
+            displayedName: "ADMIN",
+            titleNames: ["DaveChips 888", "Dont@Me"],
+            achievementNames: [],
+            trophyNames: []
+        },
+
+    ], {
+        titleMap: titleMap,
+        trophyMap: trophyMap,
+        achievementMap: achievementMap
+    }, defaultTitleId);
 
     console.log("seeding user database successful");
 }

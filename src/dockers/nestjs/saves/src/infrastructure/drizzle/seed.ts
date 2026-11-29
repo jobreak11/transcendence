@@ -7,6 +7,8 @@ import { titles } from "./schema/titles.schema.js";
 import { Role } from "../../modules/auth/enums/role.enum.js";
 import { seeding_titles } from "./seeding-helper/seeding-titles.js";
 import { seeding_users } from "./seeding-helper/seeding-users.js";
+import { seeding_trophies } from "./seeding-helper/seeding-trophy.js";
+import { seeding_achievements } from "./seeding-helper/seeding-achievements.js";
 
 
 async function seed() {
@@ -14,10 +16,14 @@ async function seed() {
 
 
   // seeding database
-  const defaultTitleId = await seeding_titles();
+  const [seedingTitleResult, seedingTrophyResult] = await Promise.all([
+    seeding_titles(),
+    seeding_trophies()
+  ])
 
-  await seeding_users(defaultTitleId)
+  const seedingAchievementResult = await seeding_achievements(seedingTitleResult.titlesMap, seedingTrophyResult);
 
+  await seeding_users(seedingTitleResult.titlesMap, seedingTrophyResult, seedingAchievementResult, seedingTitleResult.foundDefaultTitleId);
 
   console.log("database seeded successfully");
 }

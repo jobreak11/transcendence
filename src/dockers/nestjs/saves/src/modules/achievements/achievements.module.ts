@@ -5,11 +5,13 @@ import { AchievementsRedisService } from "./redis/achievements-redis.service.js"
 import { AchievementsService } from "./achievements.service.js";
 import { DrizzleModule } from "../../infrastructure/drizzle/drizzle.module.js";
 import { UserModule } from "../user/user.module.js";
+import { NotificationGatewayModule } from "../../api/websocket/main-gateway/notification-gateway/notification-gateway.module.js";
 
 @Module({
     imports: [
         DrizzleModule,
-        UserModule
+        UserModule,
+        NotificationGatewayModule
     ],
 
     providers: [
