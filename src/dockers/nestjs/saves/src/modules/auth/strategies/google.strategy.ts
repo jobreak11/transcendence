@@ -27,7 +27,7 @@ export class GoogleStrategy extends PassportStrategy(Strategy) {
     //console.log({ profile });
     const user = await this.authService.validateGoogleUser({
       email: profile.emails[0].value,
-      password: "",
+      password: null,
       displayName: profile.displayName,
       avatarUrl: profile.photos[0].value,
     });

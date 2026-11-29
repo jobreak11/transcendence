@@ -28,7 +28,7 @@ export const users = pgTable("users", {
 
 	email:varchar("email", {length: 90}).unique().notNull(),
 
-	password:text("password").notNull(),
+	password:text("password"),
 
 	//role:roleEnum("role").default(Role.USER).notNull(),
 	role:roleEnum("role").default(Role.USER).notNull(),

@@ -63,6 +63,24 @@ export default function AdminLayout({
       exact: false,
       badge: "/title",
     },
+    {
+      name: "Achievements",
+      href: "/admin/achievement_management",
+      exact: false,
+      badge: "/achievement",
+    },
+    {
+      name: "Game Statistics",
+      href: "/admin/game_statistic_management",
+      exact: false,
+      badge: "/game-stats",
+    },
+    {
+      name: "Trophies",
+      href: "/admin/trophy_management",
+      exact: false,
+      badge: "/trophy",
+    },
   ];
 
   const isActive = (href: string, exact: boolean) => {
@@ -76,8 +94,11 @@ export default function AdminLayout({
       <nav className="border-b border-slate-800 bg-slate-950/90 backdrop-blur sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
           {/* Brand & Links */}
-          <div className="flex items-center gap-6">
-            <Link href="/admin" className="flex items-center gap-2.5 group">
+          <div className="flex items-center gap-6 min-w-0">
+            <Link
+              href="/admin"
+              className="flex items-center gap-2.5 group shrink-0"
+            >
               <div className="w-8 h-8 rounded-xl bg-indigo-600 flex items-center justify-center text-white font-bold text-sm shadow-lg shadow-indigo-600/30 group-hover:bg-indigo-500 transition">
                 ⚡
               </div>
@@ -91,14 +112,14 @@ export default function AdminLayout({
               </div>
             </Link>
 
-            <div className="hidden md:flex items-center gap-1.5 bg-slate-900/90 p-1 rounded-xl border border-slate-800">
+            <div className="hidden lg:flex items-center gap-1.5 bg-slate-900/90 p-1 rounded-xl border border-slate-800 overflow-x-auto">
               {navItems.map((item) => {
                 const active = isActive(item.href, item.exact);
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-2 ${
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition flex items-center gap-2 ${
                       active
                         ? "bg-indigo-600 text-white shadow-sm"
                         : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/60"
@@ -121,7 +142,7 @@ export default function AdminLayout({
           </div>
 
           {/* Right Status & Sign Out */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 shrink-0">
             <div className="hidden sm:flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900 border border-slate-800 text-xs">
               <span
                 className={`w-2 h-2 rounded-full ${
@@ -150,21 +171,30 @@ export default function AdminLayout({
           </div>
         </div>
 
-        {/* Mobile Navigation Bar */}
-        <div className="md:hidden border-t border-slate-800/80 px-4 py-2 flex items-center gap-2 overflow-x-auto bg-slate-900/40">
+        {/* Mobile & Tablet Navigation Bar */}
+        <div className="lg:hidden border-t border-slate-800/80 px-4 py-2 flex items-center gap-2 overflow-x-auto bg-slate-900/40">
           {navItems.map((item) => {
             const active = isActive(item.href, item.exact);
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition flex items-center gap-1.5 ${
                   active
                     ? "bg-indigo-600 text-white"
                     : "text-slate-400 hover:text-slate-200 bg-slate-900"
                 }`}
               >
-                {item.name}
+                <span>{item.name}</span>
+                <span
+                  className={`text-[10px] font-mono px-1 py-0.5 rounded ${
+                    active
+                      ? "bg-indigo-700/80 text-indigo-100"
+                      : "bg-slate-800 text-slate-500"
+                  }`}
+                >
+                  {item.badge}
+                </span>
               </Link>
             );
           })}

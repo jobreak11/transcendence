@@ -28,9 +28,8 @@ export class UsersDatabaseService {
 
   async create(createUserDto: CreateUserDto) {
     
-    const hashedPassword = await argon2.hash(createUserDto.password);
+    const hashedPassword: string | null = createUserDto.password !== null ? await argon2.hash(createUserDto.password) : null;
     const {email, avatarUrl, displayName} = createUserDto;
-
     try {
       const result = await this.db.transaction(async (tx) => {
         const [newUser] = await tx.insert(users)

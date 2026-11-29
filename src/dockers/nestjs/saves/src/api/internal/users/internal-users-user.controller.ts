@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, HttpCode, HttpStatus, InternalServerErrorException, Logger, Patch, PayloadTooLargeException, Post, Query, Req, UseFilters, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Get, HttpCode, HttpStatus, InternalServerErrorException, Logger, ParseUUIDPipe, Patch, PayloadTooLargeException, Post, Query, Req, UseFilters, UseGuards } from "@nestjs/common";
 import { UserService } from "../../../modules/user/user.service.js";
 import { TitlesService } from "../../../modules/titles/titles.service.js";
 import { ApiBadRequestResponse, ApiBearerAuth, ApiBody, ApiConsumes, ApiOkResponse, ApiOperation, ApiQuery, ApiTags, ApiUnauthorizedResponse } from "@nestjs/swagger";
@@ -71,8 +71,8 @@ export class InternalUsersUserController {
   @Get('profile')
   async getProfile(
     @Req() req: any,
-    @Query('id') id?: string,
-    @Query('tagId') tagId?: string,
+    @Query('id', new ParseUUIDPipe({optional: true})) id?: string,
+    @Query('tagId' ) tagId?: string,
   ): Promise<GetUserProfileDto> {
 
     let result;

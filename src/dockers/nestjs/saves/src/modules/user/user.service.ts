@@ -128,7 +128,7 @@ export class UserService {
 
   async create(createUserDto: CreateUserDto) {
     
-    const hashedPassword = await argon2.hash(createUserDto.password);
+    const hashedPassword: string | null = createUserDto.password !== null ? await argon2.hash(createUserDto.password) : null;
     const {email, avatarUrl, displayName} = createUserDto;
 
     try {

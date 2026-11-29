@@ -7,7 +7,8 @@ import { UserProfileDto } from '../../../infrastructure/drizzle/schema/user_prof
 import { UserDto } from '../../../infrastructure/drizzle/schema/users/user.dto.js';
 
 export const updateUserSchema = z.object({
-  ...userSchema.update.pick({password: true}).shape,
+  // ...userSchema.update.pick({password: true}).shape,
+  password: z.string().min(8).optional(),
   user_profile: z.object({...userProfileSchema.update.omit({userId: true, avatarUrl: true}).shape, avatarUrl: z.url().nullish()}).optional()
 }).strict()
 
@@ -36,9 +37,13 @@ class BaseUserProfileDto extends PartialType(BaseUserProfileResponseDto) {
 
 }
 
-export class UpdateUserResponseDto extends IntersectionType(
-  PickType(UserDto, ['password'] as const),
-) {
+export class UpdateUserResponseDto {
+
+  @ApiProperty({
+    description: "the new password you want to change",
+    required: false
+  })
+  password?: string;
 
   @ApiProperty({
     type: () => BaseUserProfileResponseDto,

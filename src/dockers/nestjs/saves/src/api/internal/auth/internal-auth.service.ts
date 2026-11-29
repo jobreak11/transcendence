@@ -16,7 +16,7 @@ export class InternalAuthService {
 
         const [userData, defaultTitleData] = await Promise.all([
             this.usersService.findOne(userId),
-            this.titlesService.findByName("Poker Rookie")
+            this.titlesService.findByName("Poker Rookie").catch(() => null)
         ]);
         
         if (defaultTitleData) {

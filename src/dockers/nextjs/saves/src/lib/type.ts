@@ -46,5 +46,5 @@ export const LoginFormSchema = z.object({
   password: z
     .string()
     .min(1, {error: "can't be empty password"})
-    .trim()
+    // .trim()
 })

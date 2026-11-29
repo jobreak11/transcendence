@@ -28,7 +28,7 @@ export class UserDto implements User {
     example: "SecurePassword123",
     description: "the hashed password of the user"
   })
-  password: string;
+  password: string | null;
 
   @ApiProperty({
     example: Role.USER,

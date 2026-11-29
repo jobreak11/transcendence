@@ -1,4 +1,4 @@
-import { ConflictException, Inject, Injectable, Logger, OnModuleInit, UnauthorizedException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Inject, Injectable, Logger, OnModuleInit, UnauthorizedException } from '@nestjs/common';
 import { UserService } from '../user/user.service.js';
 import { JwtService } from '@nestjs/jwt';
 import { AuthJwtPayload } from './types/auth-jwtPayload.js';
@@ -11,6 +11,7 @@ import { ModuleRef } from '@nestjs/core';
 import { LobbyService } from '../lobby/lobby.service.js';
 import { ValidationError } from 'class-validator';
 import jwtConfig from './config/jwt.config.js';
+import { TitlesService } from '../titles/titles.service.js';
 
 @Injectable()
 export class AuthService implements OnModuleInit {
@@ -18,6 +19,7 @@ export class AuthService implements OnModuleInit {
   private readonly logger = new Logger(AuthService.name);
 
   private lobbyService!: LobbyService;
+  private titleService!: TitlesService;
 
   constructor(
     private userService: UserService,
@@ -32,6 +34,9 @@ export class AuthService implements OnModuleInit {
       strict: false
     });
     
+    this.titleService = this.moduleRef.get(TitlesService, {
+      strict: false
+    })
   }
 
   registerUser(createUserDto: CreateUserDto) {
@@ -45,6 +50,13 @@ export class AuthService implements OnModuleInit {
     if (!user) {
       throw new UnauthorizedException(`User ${email} not found!`);
     }
+
+    // this account was created via oauth and still don't have password
+    // so user need to login via oauth first, then perform the password change in settings
+    if (user.password === null) {
+      throw new UnauthorizedException(`This user ${email} needs to login via Oauth`);
+    }
+
 
     const isPasswordMatch = await argon2.verify(user.password, password);
     if (!isPasswordMatch) {
@@ -163,7 +175,21 @@ export class AuthService implements OnModuleInit {
       return user;
     }
 
-    return await this.userService.create(googleUser);
+    const [result, foundDefaultitle]  = await Promise.all([
+      this.userService.create(googleUser),
+      this.titleService.findByName("Poker Rookie").catch(() => null)
+    ]) 
+
+    if (foundDefaultitle) {
+      await this.titleService.giveUserTitle(result.id, foundDefaultitle.id);
+      await this.userService.update(result.id, {
+        user_profile: {
+          activeTitleId: foundDefaultitle.id
+        }
+      })
+    }
+
+    return this.userService.findOne(result.id);
   }
 
   async validate42User(fortyTwoUser: CreateUserDto) {
@@ -173,7 +199,16 @@ export class AuthService implements OnModuleInit {
       return user;
     }
 
-    return await this.userService.create(fortyTwoUser);
+    const [result, foundDefaultitle]  = await Promise.all([
+      this.userService.create(fortyTwoUser),
+      this.titleService.findByName("Poker Rookie").catch(() => null)
+    ]) 
+
+    if (foundDefaultitle) {
+      await this.titleService.giveUserTitle(result.id, foundDefaultitle.id);
+    }
+
+    return this.userService.findOne(result.id);
   }
 
 }

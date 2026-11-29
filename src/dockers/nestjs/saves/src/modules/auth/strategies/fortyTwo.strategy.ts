@@ -36,9 +36,9 @@ export class FortyTwoStrategy extends PassportStrategy(Strategy, 'fortyTwo') {
 
     return await this.authService.validate42User({
       email: profile.email,
-      password: '',
+      password: null,
       displayName: profile.displayname,
-      avatarUrl: profile.image?.link ?? '',
+      avatarUrl: profile.image?.link ?? null,
     });
 
   }

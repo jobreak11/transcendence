@@ -1,4 +1,4 @@
-import { HttpStatus, Inject, Injectable, Logger } from "@nestjs/common";
+import { HttpException, HttpStatus, Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { dbSchema } from "../../../infrastructure/drizzle/schema/schema.js";
 import { DRIZZLE } from "../../../infrastructure/drizzle/drizzle.module.js";
@@ -9,6 +9,8 @@ import { errorWithCode } from "../../../utility/errorWithCode.js";
 import { AchievementUpdateDto } from "./dtos/achievement-update.dto.js";
 import { user_achievements } from "../../../infrastructure/drizzle/schema/user_achievements/user_achievements.schema.js";
 import { and, eq } from "drizzle-orm";
+import { user_titles } from "../../../infrastructure/drizzle/schema/user_titles.schema.js";
+import { user_trophies } from "../../../infrastructure/drizzle/schema/user_trophies/user_trophies.schema.js";
 
 @Injectable()
 export class AchievementsDatabaseService {
@@ -195,11 +197,32 @@ export class AchievementsDatabaseService {
     async giveUserAchievement(userId: string, achievementId: string) {
         try {
 
+            const userData = await this.db.query.users.findFirst({
+                where: {
+                    id: userId
+                }
+            });
+
+            if (!userData) {
+                throw new NotFoundException("target user id not found");
+            }
+
+            const achievementData = await this.db.query.achievements.findFirst({
+                where: {
+                    id: achievementId
+                }
+            })
+
+            if (!achievementData) {
+                throw new NotFoundException("the target achievement id is not found");
+            }
+
             const [result] = await this.db.insert(user_achievements)
                 .values({
                     userId: userId,
                     achievementId: achievementId
                 })
+                .onConflictDoNothing()
                 .returning();
 
             if (!result) {
@@ -211,8 +234,32 @@ export class AchievementsDatabaseService {
                 )
             }
 
+            // then user title
+            if (achievementData.titleId) {
+                const newTitleResult = await this.db.insert(user_titles)
+                    .values({
+                        titleId: achievementData.titleId,
+                        userId: userId
+                    })
+                    .onConflictDoNothing()
+                    .returning()
+            }
+
+            if (achievementData.trophyId) {
+                const newTrophyResult = await this.db.insert(user_trophies)
+                    .values({
+                        userId: userId,
+                        trophyId: achievementData.trophyId
+                    })
+                    .onConflictDoNothing()
+                    .returning()
+            }
+
             return result
         } catch (error: any) {
+            if (error instanceof HttpException) {
+                throw error;
+            }
 
             if (error?.cause?.code) {
 
