@@ -14,10 +14,12 @@ import ProfileImage from "./ProfileImage";
 
 import {
   PRONOUN_OPTIONS,
+  getMyTitles,
   updateMyProfile,
   uploadProfilePicture,
   type PronounType,
   type PokerCardTheme,
+  type UserTitleDto,
   // type UpdateUserProfileRequest,
   type UserProfileUpdateFields,
   type UserProfileResponse,
@@ -37,6 +39,7 @@ type AccountSettingsProps = {
 type ProfileDraft = {
   displayName: string;
   pronoun: PronounType | "";
+  activeTitleId: string;
   cardTheme: PokerCardTheme;
   signature: string;
 };
@@ -59,6 +62,9 @@ function createDraft(
     pronoun:
       profile.user_profile?.pronoun ?? "",
 
+    activeTitleId:
+      profile.user_profile?.activeTitleId ?? "",
+
     cardTheme:
       profile.user_profile?.cardTheme ?? "standard",
 
@@ -79,6 +85,7 @@ export default function AccountSettings({
     createDraft(profile),
   );
 
+  const [userTitles, setUserTitles] = useState<UserTitleDto[]>([]);
   const [message, setMessage] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
@@ -93,6 +100,30 @@ export default function AccountSettings({
   useEffect(() => {
     setDraft(createDraft(profile));
   }, [profile]);
+
+  /*
+   * Fetch all unlocked titles for the current user.
+   */
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadTitles() {
+      try {
+        const titles = await getMyTitles(controller.signal);
+        setUserTitles(Array.isArray(titles) ? titles : []);
+      } catch (error) {
+        if ((error as Error).name !== "AbortError") {
+          console.error("Failed to fetch user titles:", error);
+        }
+      }
+    }
+
+    loadTitles();
+
+    return () => {
+      controller.abort();
+    };
+  }, []);
 
   /*
    * Check whether the current user has admin privileges.
@@ -158,6 +189,10 @@ export default function AccountSettings({
 
     if (draft.pronoun !== originalDraft.pronoun) {
       requestBody.pronoun = draft.pronoun || null;
+    }
+
+    if (draft.activeTitleId !== originalDraft.activeTitleId) {
+      requestBody.activeTitleId = draft.activeTitleId || null;
     }
 
     if (draft.cardTheme !== originalDraft.cardTheme) {
@@ -332,10 +367,27 @@ export default function AccountSettings({
               </select>
             </label>
 
-            <div>
+            <label>
               {dictionary.profile.title}:{" "}
-              {profile.titleName ?? "No active title"}
-            </div>
+              <select
+                value={draft.activeTitleId}
+                disabled={isBusy}
+                onChange={(event) => {
+                  setDraft((current) => ({
+                    ...current,
+                    activeTitleId: event.target.value,
+                  }));
+                  setMessage("");
+                }}
+              >
+                <option value="">No active title</option>
+                {userTitles.map((title) => (
+                  <option key={title.titleId} value={title.titleId}>
+                    {title.name}
+                  </option>
+                ))}
+              </select>
+            </label>
 
             <label>
               Poker Card Theme:{" "}

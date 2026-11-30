@@ -44,6 +44,40 @@ export type UserGameStatisticDto = {
   totalHandsWon: number;
 };
 
+export type UserTitleDto = {
+  name: string;
+  description: string | null;
+  titleId: string;
+  unlockedAt: string;
+};
+
+export async function getMyTitles(
+  signal?: AbortSignal,
+): Promise<UserTitleDto[]> {
+  const response = await fetch(
+    "/api/title",
+    {
+      method: "GET",
+      credentials: "include",
+      cache: "no-store",
+      signal,
+      headers: {
+        Accept: "application/json",
+      },
+    },
+  );
+
+  if (!response.ok) {
+    throw await createApiError(
+      response,
+    );
+  }
+
+  return response.json() as
+    Promise<UserTitleDto[]>;
+}
+
+
 /*
  * Editable fields inside user_profile.
  *
