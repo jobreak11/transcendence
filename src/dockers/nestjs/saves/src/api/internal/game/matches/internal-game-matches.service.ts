@@ -4,7 +4,7 @@ import { UserService } from "../../../../modules/user/user.service.js";
 import { of } from "rxjs";
 import { GetGameMatchDto } from "./dtos/getGameMatches.dto.js";
 import { FullGameMatchDto } from "./dtos/full-game-match.dto.js";
-import { GetAllGameMatchDto } from "./dtos/get-all-game-match.dto.js";
+import { GameType } from "../../../../infrastructure/drizzle/schema/game_matches/game_matches.schema.js";
 
 @Injectable()
 export class InternalGameMatchesService {
@@ -22,11 +22,18 @@ export class InternalGameMatchesService {
         // must check if target user exist
         const targetUser = await this.userService.findOne(userId);
         const result = await this.gameDatabaseService.getGameMatches(userId, limit, offset);
-
+        const tournamentDetails = await this.gameDatabaseService.getTournamentMatchDetails(
+            userId,
+            result.map(({game_matches}) => game_matches.id),
+        );
+        const tournamentDetailsByMatchId = new Map(
+            tournamentDetails.map((details) => [details.gameMatchId, details] as const),
+        );
 
         const formatted: GetGameMatchDto[] = result.map((value) => {
 
             const {id, ...extracted} = value.game_matches;
+            const tournament = tournamentDetailsByMatchId.get(value.game_matches.id);
 
             return {
                 gameMatchId: value.game_matches.id,
@@ -35,6 +42,7 @@ export class InternalGameMatchesService {
                 winCount: value.user_game_matches.winCount,
                 playCount: value.user_game_matches.playCount,
                 playerPlace: value.user_game_matches.playerPlace,
+                ...(tournament ? {tournament} : {}),
                 gameMatch: extracted
             }
         })
@@ -42,25 +50,12 @@ export class InternalGameMatchesService {
         return formatted;
     }
 
-    async getAllMatches(limit: number = 50, offset: number = 0): Promise<GetAllGameMatchDto[]>  {
-
-        const result = await this.gameDatabaseService.getAllGameMatches(limit, offset);
-
-        const formatted: GetAllGameMatchDto[] = result.map((value) => {
-            const {user_game_matches, ...extracted} = value;
-
-            return {
-                ...extracted,
-                userGameMatches: user_game_matches
-            }
-        })
-        
-        return formatted
-    }
-
-    async findMatch(gameMatchId: string): Promise<FullGameMatchDto> {
+    async findMatch(gameMatchId: string, userId: string): Promise<FullGameMatchDto> {
 
         const match = await this.gameDatabaseService.findOne(gameMatchId);
+        const tournament = match.gameType === GameType.TOURNAMENT
+            ? (await this.gameDatabaseService.getTournamentMatchDetails(userId, [gameMatchId]))[0]
+            : undefined;
 
         const formattedUserResult = match.user_game_matches.map((value) => {
 
@@ -73,7 +68,8 @@ export class InternalGameMatchesService {
 
         return {
             ...extractedMatch,
-           userMatchResult: formattedUserResult 
+            ...(tournament ? {tournament} : {}),
+            userMatchResult: formattedUserResult,
         }
     }
     

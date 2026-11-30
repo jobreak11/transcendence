@@ -68,6 +68,7 @@ function isPublicGameState(value: unknown): value is PublicGameState {
     && (!("cycleComplete" in value) || typeof value.cycleComplete === "boolean")
     && (!("matchComplete" in value) || typeof value.matchComplete === "boolean")
     && (!("isRankedMatch" in value) || typeof value.isRankedMatch === "boolean")
+    && (!("gameMatchId" in value) || typeof value.gameMatchId === "string")
     && (!("totalHandsPlayed" in value) || typeof value.totalHandsPlayed === "number")
     && (!("matchStartedAt" in value) || typeof value.matchStartedAt === "string")
     && (!("matchEndedAt" in value) || typeof value.matchEndedAt === "string")
@@ -386,7 +387,25 @@ function GamePageContent() {
       || !state.matchEndedAt
       || pathname.startsWith("/game/history")
     ) {
-      return;
+      const historyPath = state.isRankedMatch
+        ? "/game/history/rank"
+        : "/game/history";
+      window.sessionStorage.setItem(
+        "gameMatchHistory",
+        JSON.stringify({
+          tableSessionId: state.tableSessionId,
+          totalHandsPlayed: state.totalHandsPlayed,
+          matchStartedAt: state.matchStartedAt,
+          matchEndedAt: state.matchEndedAt,
+          isRankedMatch: state.isRankedMatch ?? false,
+          ...(state.gameMatchId ? { gameMatchId: state.gameMatchId } : {}),
+          playerId: userId,
+          playerPlaces: state.playerPlaces,
+          playerStats: state.playerStats ?? {},
+          playerNames: state.playerNames ?? {},
+        }),
+      );
+      router.push(historyPath);
     }
 
     hasRoutedToHistoryRef.current = true;
@@ -795,6 +814,14 @@ function GamePageContent() {
         {successMessage && (
           <p role="status" className="text-emerald-300">{successMessage}</p>
         )}
+        {scheduledStartAt
+          && secondsUntilTournamentStart !== null
+          && secondsUntilTournamentStart > 0
+          && !gameState && (
+            <p aria-live="polite">
+              Tournament starts in {secondsUntilTournamentStart}s
+            </p>
+          )}
       </div>
 
       <GameTable

@@ -59,6 +59,7 @@ export interface EventGameFinishStateToClientDto {
   cycleComplete: boolean;
   matchComplete: boolean;
   isRankedMatch?: boolean;
+  gameMatchId?: string;
   playerPlaces: Record<string, number>;
   playerStats: Record<string, {
     playCount: number;

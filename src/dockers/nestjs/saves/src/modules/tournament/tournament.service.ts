@@ -1,12 +1,17 @@
 import {
   ConflictException,
   ForbiddenException,
+  Inject,
   Injectable,
   Logger,
   OnModuleDestroy,
   OnModuleInit,
 } from "@nestjs/common";
-import { randomInt } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
+import {
+  REDIS_CLIENT,
+  type RedisClient,
+} from "../../infrastructure/redis/redis.provider.js";
 import { GameGatewayService } from "../../api/websocket/game-gateway/game-gameway.service.js";
 import { GameSettingFormat } from "../lobby/redis/schemas/lobby-gameSettings.redis.schema.js";
 import { LobbyRoomType } from "../lobby/redis/schemas/lobby-generalSettings.redis.schema.js";
@@ -19,6 +24,14 @@ const ADVANCERS_PER_GROUP = 4;
 const ROUND_CHECK_INTERVAL_MS = 1_000;
 const ROUND_START_DELAY_MS = 60_000;
 
+function tournamentGroupForLobbyKey(lobbyPinId: string) {
+  return `tournament:lobby:${lobbyPinId}:group`;
+}
+
+function tournamentLobbyForGroupKey(groupId: string) {
+  return `tournament:group:${groupId}:lobby`;
+}
+
 @Injectable()
 export class TournamentService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(TournamentService.name);
@@ -28,6 +41,7 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
     private readonly database: TournamentDatabaseService,
     private readonly lobbyService: LobbyService,
     private readonly gameGatewayService: GameGatewayService,
+    @Inject(REDIS_CLIENT) private readonly redis: RedisClient,
   ) {}
 
   onModuleInit() {
@@ -55,6 +69,8 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
     name: string;
     registrationEndsAt: Date;
     maxParticipants: number | null;
+    requirements: string[];
+    prizePools: string[];
   }, hostUserId: string) {
     if (input.registrationEndsAt.getTime() <= Date.now()) {
       throw new ConflictException("Registration end time must be in the future.");
@@ -67,7 +83,11 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
   }
 
   detail(tournamentId: string, viewerUserId: string) {
-    return this.database.detail(tournamentId, viewerUserId);
+    return this.loadDetail(tournamentId, viewerUserId);
+  }
+
+  getMatchOutcome(gameMatchId: string, userId: string) {
+    return this.database.getMatchOutcome(gameMatchId, userId);
   }
 
   register(tournamentId: string, userId: string) {
@@ -87,7 +107,20 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
       throw new ConflictException("Tournament registration is already closed.");
     }
     await this.seedFirstRound(tournament.id);
-    return this.database.detail(tournament.id, hostUserId);
+    return this.loadDetail(tournament.id, hostUserId);
+  }
+
+  private async loadDetail(tournamentId: string, viewerUserId: string) {
+    const detail = await this.database.detail(tournamentId, viewerUserId);
+    const { currentLobbyGroupId, ...tournament } = detail;
+    const currentLobbyPinId = currentLobbyGroupId
+      ? await this.redis.get(tournamentLobbyForGroupKey(currentLobbyGroupId))
+      : null;
+    if (currentLobbyGroupId && !currentLobbyPinId) {
+      throw new Error("The active tournament group's lobby mapping is missing from Redis.");
+    }
+
+    return { ...tournament, currentLobbyPinId };
   }
 
   async recordMatchResult(
@@ -96,24 +129,38 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
     matchProgress: MatchProgress,
   ) {
     if (!matchProgress.matchComplete) return;
+    const groupId = await this.redis.get(tournamentGroupForLobbyKey(lobbyPinId));
+    if (!groupId) {
+      const lobby = await this.lobbyService.getLobbyDto(lobbyPinId);
+      if (lobby.generalSettings.roomType !== LobbyRoomType.TOURNAMENT) return;
+      throw new Error("Tournament lobby is missing its Redis group mapping.");
+    }
     const result = await this.database.completeGroup(
-      lobbyPinId,
+      groupId,
       matchId,
       matchProgress.playerPlaces,
       ADVANCERS_PER_GROUP,
     );
-    if (!result || !result.roundComplete) return;
+    if (!result) return;
 
     try {
-      await Promise.all(result.completedLobbyPinIds.map((completedLobbyPinId) =>
-        this.lobbyService.removeLobby(completedLobbyPinId)
-      ));
+      await this.lobbyService.removeLobby(lobbyPinId);
     } catch (error) {
       if (result.nextRound !== null) {
         await this.database.cancel(result.tournamentId);
       }
       throw error;
     }
+    await this.redis.del(
+      tournamentGroupForLobbyKey(lobbyPinId),
+      tournamentLobbyForGroupKey(groupId),
+    ).catch((error: unknown) => {
+      this.logger.error(
+        `Failed to remove Redis mapping for completed tournament lobby ${lobbyPinId}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    });
+    if (!result.roundComplete) return;
     if (result.nextRound === undefined || result.nextRound === null) return;
     if (result.roundNumber === null) {
       throw new Error("Tournament result is missing the next round number.");
@@ -177,13 +224,14 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
     const playerGroups = this.splitIntoBalancedGroups(this.shuffle(participantIds));
     let startAt: Date;
     let roundSaved = false;
-    const createdLobbyIds: string[] = [];
+    const createdGroups: { id: string; lobbyPinId: string }[] = [];
 
     try {
-      const groups: { lobbyPinId: string; players: string[] }[] = [];
+      const groups: { id: string; lobbyPinId: string; players: string[] }[] = [];
       for (const players of playerGroups) {
         const hostUserId = players[0];
         if (!hostUserId) throw new Error("Cannot create an empty tournament table.");
+        const groupId = randomUUID();
         const lobby = await this.lobbyService.createTournamentLobby(hostUserId, {
           details: { createdByUserId: hostUserId },
           generalSettings: {
@@ -198,11 +246,13 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
           },
         });
         const lobbyPinId = lobby.details.roomPinId;
-        createdLobbyIds.push(lobbyPinId);
+        createdGroups.push({ id: groupId, lobbyPinId });
+        await this.redis.set(tournamentGroupForLobbyKey(lobbyPinId), groupId);
+        await this.redis.set(tournamentLobbyForGroupKey(groupId), lobbyPinId);
         for (const userId of players.slice(1)) {
           await this.lobbyService.joinTournamentLobby(userId, lobbyPinId);
         }
-        groups.push({ lobbyPinId, players });
+        groups.push({ id: groupId, lobbyPinId, players });
       }
 
       startAt = new Date(Date.now() + ROUND_START_DELAY_MS);
@@ -210,7 +260,7 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
         tournamentId,
         roundNumber,
         startAt,
-        groups,
+        groups: groups.map(({ id, players }) => ({ id, players })),
       });
       roundSaved = true;
 
@@ -229,14 +279,34 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
           );
         }
       }
-      await Promise.all(createdLobbyIds.map(async (lobbyPinId) => {
-        await this.gameGatewayService.cancelScheduledTournamentStart(lobbyPinId);
-        await this.lobbyService.removeLobby(lobbyPinId).catch((cleanupError: unknown) => {
+      await Promise.all(createdGroups.map(async ({ id, lobbyPinId }) => {
+        try {
+          await this.gameGatewayService.cancelScheduledTournamentStart(lobbyPinId);
+        } catch (cleanupError) {
+          this.logger.error(
+            `Failed to cancel tournament start for lobby ${lobbyPinId}`,
+            cleanupError instanceof Error ? cleanupError.stack : String(cleanupError),
+          );
+        }
+        try {
+          await this.lobbyService.removeLobby(lobbyPinId);
+        } catch (cleanupError) {
           this.logger.error(
             `Failed to clean up tournament lobby ${lobbyPinId}`,
             cleanupError instanceof Error ? cleanupError.stack : String(cleanupError),
           );
-        });
+        }
+        try {
+          await this.redis.del(
+            tournamentGroupForLobbyKey(lobbyPinId),
+            tournamentLobbyForGroupKey(id),
+          );
+        } catch (cleanupError) {
+          this.logger.error(
+            `Failed to clean up Redis mapping for tournament lobby ${lobbyPinId}`,
+            cleanupError instanceof Error ? cleanupError.stack : String(cleanupError),
+          );
+        }
       }));
       throw error;
     }

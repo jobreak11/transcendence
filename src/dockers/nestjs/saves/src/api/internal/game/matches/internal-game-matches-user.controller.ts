@@ -42,10 +42,11 @@ export class InternalGameMatchesUserController {
     @Get('find')
     findMatch(
         @Req() req: any,
-        @Query('gameMatchId', ParseUUIDPipe) gameMatchId: string
+        @Query('gameMatchId', ParseUUIDPipe) gameMatchId: string,
+        @Query('userId', new ParseUUIDPipe({optional: true})) userId?: string,
     ) {
 
-        return this.internalGameMatchesService.findMatch(gameMatchId);
+        return this.internalGameMatchesService.findMatch(gameMatchId, userId ?? req.user.id);
     }
 
 }

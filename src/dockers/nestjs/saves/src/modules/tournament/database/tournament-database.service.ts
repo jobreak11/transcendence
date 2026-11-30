@@ -1,4 +1,9 @@
-import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import { and, asc, count, desc, eq, lte } from "drizzle-orm";
 import { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { DRIZZLE } from "../../../infrastructure/drizzle/drizzle.module.js";
@@ -19,7 +24,6 @@ import {
 type TournamentGroupView = {
   id: string;
   groupNumber: number;
-  lobbyPinId: string;
   startAt: Date;
   status: TournamentGroupStatus;
   players: { userId: string; username: string; place: number | null; qualified: boolean }[];
@@ -37,6 +41,8 @@ export class TournamentDatabaseService {
       hostUserId: string;
       registrationEndsAt: Date;
       maxParticipants: number | null;
+      requirements: string[];
+      prizePools: string[];
     },
   ) {
     return this.db.insert(tournaments).values(input).returning().then(([created]) => {
@@ -47,8 +53,14 @@ export class TournamentDatabaseService {
 
   async list(viewerUserId: string) {
     const records = await this.db
-      .select()
+      .select({
+        tournament: tournaments,
+        hostTagId: users.tagId,
+        hostDisplayName: user_profiles.displayName,
+      })
       .from(tournaments)
+      .innerJoin(users, eq(users.id, tournaments.hostUserId))
+      .leftJoin(user_profiles, eq(user_profiles.userId, users.id))
       .orderBy(tournaments.registrationEndsAt);
     const [counts, viewerRegistrations] = await Promise.all([
       this.db
@@ -72,11 +84,12 @@ export class TournamentDatabaseService {
       registeredTournamentIds.add(tournamentId);
     }
 
-    return records.map((record) => ({
-      ...record,
-      participantCount: countByTournament.get(record.id) ?? 0,
-      isHost: record.hostUserId === viewerUserId,
-      isRegistered: registeredTournamentIds.has(record.id),
+    return records.map(({ tournament, hostTagId, hostDisplayName }) => ({
+      ...tournament,
+      hostUsername: hostDisplayName?.trim() || hostTagId,
+      participantCount: countByTournament.get(tournament.id) ?? 0,
+      isHost: tournament.hostUserId === viewerUserId,
+      isRegistered: registeredTournamentIds.has(tournament.id),
     }));
   }
 
@@ -108,7 +121,6 @@ export class TournamentDatabaseService {
           roundNumber: tournamentRounds.roundNumber,
           groupId: tournamentGroups.id,
           groupNumber: tournamentGroups.groupNumber,
-          lobbyPinId: tournamentGroups.lobbyPinId,
           startAt: tournamentGroups.startAt,
           status: tournamentGroups.status,
           userId: tournamentGroupPlayers.userId,
@@ -158,7 +170,6 @@ export class TournamentDatabaseService {
         group = {
           id: row.groupId,
           groupNumber: row.groupNumber,
-          lobbyPinId: row.lobbyPinId,
           startAt: row.startAt,
           status: row.status,
           players: [],
@@ -197,7 +208,66 @@ export class TournamentDatabaseService {
         ...round,
         groups: groupsByRound.get(round.roundNumber) ?? [],
       })),
-      currentLobbyPinId: currentGroup?.lobbyPinId ?? null,
+      currentLobbyGroupId: currentGroup?.id ?? null,
+    };
+  }
+
+  async getMatchOutcome(gameMatchId: string, userId: string) {
+    const [match] = await this.db
+      .select({
+        groupStatus: tournamentGroups.status,
+        roundId: tournamentRounds.id,
+        roundNumber: tournamentRounds.roundNumber,
+        tournamentStatus: tournaments.status,
+        qualified: tournamentGroupPlayers.qualified,
+        playerPlace: tournamentGroupPlayers.place,
+      })
+      .from(tournamentGroups)
+      .innerJoin(tournamentRounds, eq(tournamentRounds.id, tournamentGroups.roundId))
+      .innerJoin(tournaments, eq(tournaments.id, tournamentRounds.tournamentId))
+      .innerJoin(tournamentGroupPlayers, eq(tournamentGroupPlayers.groupId, tournamentGroups.id))
+      .where(and(
+        eq(tournamentGroups.gameMatchId, gameMatchId),
+        eq(tournamentGroupPlayers.userId, userId),
+      ))
+      .limit(1);
+
+    if (!match) throw new NotFoundException("Tournament match not found.");
+    const [roundGroupCount] = await this.db
+      .select({ groupCount: count() })
+      .from(tournamentGroups)
+      .where(eq(tournamentGroups.roundId, match.roundId));
+    const isFinalRound = roundGroupCount?.groupCount === 1;
+    if (
+      match.tournamentStatus === TournamentStatus.COMPLETED
+      || match.tournamentStatus === TournamentStatus.CANCELLED
+    ) {
+      return {
+        status: "FINAL" as const,
+        roundNumber: match.roundNumber,
+        isFinalRound,
+        playerPlace: match.playerPlace,
+      };
+    }
+    if (match.groupStatus !== TournamentGroupStatus.COMPLETED) {
+      return {
+        status: "PENDING" as const,
+        roundNumber: match.roundNumber,
+        isFinalRound,
+      };
+    }
+    if (isFinalRound) {
+      return {
+        status: "FINAL" as const,
+        roundNumber: match.roundNumber,
+        isFinalRound,
+        playerPlace: match.playerPlace,
+      };
+    }
+    return {
+      status: match.qualified ? "QUALIFIED" as const : "DISQUALIFIED" as const,
+      roundNumber: match.roundNumber,
+      isFinalRound,
     };
   }
 
@@ -299,7 +369,7 @@ export class TournamentDatabaseService {
     roundNumber: number;
     startAt: Date;
     groups: {
-      lobbyPinId: string;
+      id: string;
       players: string[];
     }[];
   }) {
@@ -317,9 +387,9 @@ export class TournamentDatabaseService {
       const groups = await tx
         .insert(tournamentGroups)
         .values(input.groups.map((groupInput, index) => ({
+          id: groupInput.id,
           roundId: round.id,
           groupNumber: index + 1,
-          lobbyPinId: groupInput.lobbyPinId,
           startAt: input.startAt,
         })))
         .returning({ id: tournamentGroups.id });
@@ -329,7 +399,7 @@ export class TournamentDatabaseService {
       const groupPlayers = input.groups.flatMap((groupInput, index) => {
         const group = groups[index];
         if (!group) throw new Error("Tournament group player mapping failed.");
-        return groupInput.players.map((userId) => ({ groupId: group.id, userId }));
+        return groupInput.players.map((userId) => ({ groupId: groupInput.id, userId }));
       });
       await tx.insert(tournamentGroupPlayers).values(groupPlayers);
       await tx
@@ -366,7 +436,7 @@ export class TournamentDatabaseService {
   }
 
   async completeGroup(
-    lobbyPinId: string,
+    groupId: string,
     matchId: string,
     places: Record<string, number>,
     advancersPerGroup: number,
@@ -382,7 +452,7 @@ export class TournamentDatabaseService {
         })
         .from(tournamentGroups)
         .innerJoin(tournamentRounds, eq(tournamentRounds.id, tournamentGroups.roundId))
-        .where(eq(tournamentGroups.lobbyPinId, lobbyPinId))
+        .where(eq(tournamentGroups.id, groupId))
         .for("update")
         .limit(1);
       if (!group || group.status === TournamentGroupStatus.COMPLETED) return null;
@@ -436,7 +506,6 @@ export class TournamentDatabaseService {
         return {
           tournamentId: group.tournamentId,
           roundComplete: false,
-          completedLobbyPinIds: [] as string[],
           nextRound: undefined,
           roundNumber: null,
         };
@@ -453,10 +522,7 @@ export class TournamentDatabaseService {
       if (!completedRound) return null;
 
       const groups = await tx
-        .select({
-          id: tournamentGroups.id,
-          lobbyPinId: tournamentGroups.lobbyPinId,
-        })
+        .select({ id: tournamentGroups.id })
         .from(tournamentGroups)
         .where(eq(tournamentGroups.roundId, group.roundId));
       if (groups.length === 1) {
@@ -511,7 +577,6 @@ export class TournamentDatabaseService {
         return {
           tournamentId: group.tournamentId,
           roundComplete: true,
-          completedLobbyPinIds: groups.map(({ lobbyPinId }) => lobbyPinId),
           nextRound: null as string[] | null,
           roundNumber: null,
         };
@@ -528,7 +593,6 @@ export class TournamentDatabaseService {
       return {
         tournamentId: group.tournamentId,
         roundComplete: true,
-        completedLobbyPinIds: groups.map(({ lobbyPinId }) => lobbyPinId),
         nextRound: qualifiedRows.map(({ userId }) => userId),
         roundNumber: group.roundNumber + 1,
       };

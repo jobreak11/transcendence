@@ -33,6 +33,6 @@ export class InternalGameMatchesDeveloperController {
 		@Query(new ZodQueryValidationPipe(zodQueryLimitOffsetSchema)) query: QueryLimitOffsetDto
 	) {
 
-		return this.internalGameMatchesService.getAllMatches(query.limit, query.offset);
+		return this.internalGameMatchesService.getMatches(req.user.id, query.limit, query.offset);
 	}
 }
