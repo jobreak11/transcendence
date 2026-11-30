@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, HttpStatus, Inject, Injectable, InternalServerErrorException, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, HttpException, HttpStatus, Inject, Injectable, InternalServerErrorException, Logger, NotFoundException } from '@nestjs/common';
 import { CreateUserDto } from './dto/create-user.dto.js';
 import { UpdateUserDto, UpdateUserResponseDto, updateUserSchema } from './dto/update-user.dto.js';
 import * as argon2 from 'argon2';
@@ -262,112 +262,102 @@ export class UserService {
     return user;
   }
 
-  async update(id: string, updateUserDto: UpdateUserDto) {
+  async update(id: string, updateUserDto: UpdateUserDto): Promise<UserAndProfileDto> {
+  const oldData = await this.findOne(id);
 
-    const oldData = await this.findOne(id);
+  const userProfile = updateUserDto.user_profile !== undefined
+    ? userProfileSchema.update.strip().safeParse(updateUserDto.user_profile)
+    : { success: true as const, data: {} };
 
+  const userData = userSchema.update.strip().safeParse(updateUserDto);
 
-    // strip thrw updateUserDto
-    const userProfile = userProfileSchema.update.strip().safeParse(updateUserDto.user_profile);
-    const userData = userSchema.update.strip().safeParse(updateUserDto);
+  if (!userProfile.success || !userData.success) {
+    throw new BadRequestException({
+      message: 'updateDto validation failed',
+      userProfileError: !userProfile.success ? z.treeifyError(userProfile.error) : null,
+      userDataError: !userData.success ? z.treeifyError(userData.error) : null,
+    });
+  }
 
-    if (!userProfile.success || !userData.success) {
-      throw new BadRequestException({
-        message: "updateDto validation failed",
-        userProfileError: userProfile.error ? z.treeifyError(userProfile.error)  : null,
-        userDataError: userData.error ? z.treeifyError(userData.error)  : null
-      })
-    }
+  const dataToUpdate = { ...userData.data };
+  const profileToUpdate = { ...userProfile.data };
 
-    //const checkResult = updateUserSchema.safeParse(updateUserDto);
+  const hasUserUpdates = Object.keys(dataToUpdate).length > 0;
+  const hasProfileUpdates = Object.keys(profileToUpdate).length > 0;
 
-    //if (!checkResult.success) {
-    //  throw new BadRequestException({
-    //    message: "updateDto validation failed",
-    //    error: z.treeifyError(checkResult.error)
-    //  })
-    //}
+  if (!hasUserUpdates && !hasProfileUpdates) {
+    return oldData;
+  }
 
-    let data = userData.data;
+  if (dataToUpdate.password) {
+    dataToUpdate.password = await argon2.hash(dataToUpdate.password);
+  }
 
-    if (data.password) {
-      data.password = await argon2.hash(data.password);
-    }
+  const { user_profile: oldProfile, ...oldUserData } = oldData;
 
+  try {
+    const result = await this.db.transaction(async (tx): Promise<UserAndProfileDto> => {
+      let updatedUser: Omit<UserAndProfileDto, 'user_profile'> = oldUserData;
+      let updatedProfile = oldProfile;
 
-    try {
-
-      const result = await this.db.transaction(async (tx): Promise<UserAndProfileDto> => {
+      if (hasUserUpdates) {
         const [userDataUpdateResult] = await tx
           .update(users)
-          .set(data)
+          .set(dataToUpdate)
           .where(eq(users.id, id))
           .returning();
 
         if (!userDataUpdateResult) {
-          await tx.rollback();
-          throw new Error(`user id ${id} not found`);
+          throw new NotFoundException(`User id ${id} not found`);
         }
+        updatedUser = userDataUpdateResult;
+      }
 
+      if (hasProfileUpdates) {
         const [userProfileUpdateResult] = await tx
           .update(user_profiles)
-          .set(userProfile.data)
+          .set(profileToUpdate)
           .where(eq(user_profiles.userId, id))
           .returning();
 
         if (!userProfileUpdateResult) {
-          await tx.rollback();
-          throw new Error(`user id ${id} not found`);
+          throw new NotFoundException(`User profile for user id ${id} not found`);
         }
-
-        return {
-          ...userDataUpdateResult,
-          user_profile: userProfileUpdateResult
-        }
-
-      })
-      
-      if (!result) {
-        throw logError(
-          this.logger,
-          "error from update()",
-          "unknown result from database",
-          HttpStatus.INTERNAL_SERVER_ERROR
-        )
+        updatedProfile = userProfileUpdateResult;
       }
 
-      await this.usersCachingService.cachingUser(result);
-      return result;
-    } catch (error: any) {
+      return {
+        ...updatedUser,
+        user_profile: updatedProfile,
+      };
+    });
 
-      if (error instanceof Error) {
-        throw new NotFoundException("user id not found");
-      }
-
-      if (error?.cause?.code) {
-        // Postgresql error
-
-        // unique primary key violation
-        if (error?.cause?.code === '23505') {
-          throw new ConflictException(`This user is already exist`);
-        }
-
-        // foriegn key violation
-        if (error?.cause?.code === '23503') {
-          throw new ForbiddenException("the title id is invalid")
-        }
-
-      }
-
-      // something else shuld throw internal error and log 
-      this.logger.error({
-        message: "error from update()",
-        error: error
-      })
-       
-      throw new InternalServerErrorException("unknown error");
+    await this.usersCachingService.cachingUser(result);
+    return result;
+  } catch (error: any) {
+    // ส่งต่อ HttpException ที่โยนมาจากใน try (เช่น NotFoundException)
+    if (error instanceof HttpException) {
+      throw error;
     }
+
+    // จัดการ PostgreSQL Error Codes
+    const pgCode = error?.cause?.code ?? error?.code;
+    if (pgCode === '23505') {
+      throw new ConflictException('This user already exists');
+    }
+    if (pgCode === '23503') {
+      throw new BadRequestException('The title id is invalid');
+    }
+
+    this.logger.error({
+      message: 'error from update()',
+      error: error,
+    });
+
+    throw new InternalServerErrorException('unknown error');
   }
+}
+
 
   async uploadProfilePic(id: string, fileBuffer: Buffer, extension: string): Promise<UserAndProfileDto> {
 

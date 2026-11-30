@@ -11,6 +11,8 @@ import { ZodValidationPipe } from "../../../pipes/ZodValidationPipe.js";
 import { AchievementCreateDto, achievementsCreateSchema } from "../../../modules/achievements/database/dtos/achievement-create.dto.js";
 import { InternalAchievementsService } from "./internal-achievements.service.js";
 import { achievementsUpdateSchema, AchievementUpdateDto } from "../../../modules/achievements/database/dtos/achievement-update.dto.js";
+import { ZodQueryValidationPipe } from "../../../pipes/ZodQueryValidationPipe.js";
+import { QueryLimitOffsetDto, zodQueryLimitOffsetSchema } from "../../../zod-schemas/zod-query-limit-offset.schema.js";
 
 @ApiTags('Achievements')
 @Controller('achievements/dev')
@@ -30,11 +32,10 @@ export class InternalAchievementsDeveloperController {
     @Get('all')
     allAchievements(
         @Req() req: any,
-        @Query('limit', new ParseIntPipe({optional: true})) limit?: number,
-        @Query('offset', new ParseIntPipe({optional: true})) offset?: number
+        @Query(new ZodQueryValidationPipe(zodQueryLimitOffsetSchema)) query: QueryLimitOffsetDto
     ) {
 
-        return this.internalAchievementsService.getAllAchievements(limit, offset);
+        return this.internalAchievementsService.getAllAchievements(query.limit, query.offset);
     }
 
     @Post('create')
