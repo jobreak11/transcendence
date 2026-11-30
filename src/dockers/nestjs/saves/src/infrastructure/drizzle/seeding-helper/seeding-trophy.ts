@@ -49,17 +49,17 @@ export async function seeding_trophies() {
         {
             name: "Exp Level 50",
             description: "",
-            imageUrl: "/img/Trophies/trophyIconLevel25.svg"
+            imageUrl: "/img/Trophies/trophyIconLevel50.svg"
         },
         {
             name: "Exp Level 75",
             description: "",
-            imageUrl: "/img/Trophies/trophyIconLevel25.svg"
+            imageUrl: "/img/Trophies/trophyIconLevel75.svg"
         },
         {
             name: "Exp Level 100",
             description: "",
-            imageUrl: "/img/Trophies/trophyIconLevel25.svg"
+            imageUrl: "/img/Trophies/trophyIconLevel100.svg"
         },
         {
             name: "Participant 42 Tournament 2026",

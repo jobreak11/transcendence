@@ -178,6 +178,48 @@ async function insert_users(
     )
 }
 
+function fortyTwoEvaluatorUsers(): UsersInfoButNameDto[] {
+
+    return [
+        {
+            email: "42user1@transcendence.com",
+            password: "TestPassword1234",
+            role: Role.USER,
+            displayedName: "Evaluator 1",
+            titleNames: ["Inw Poker since 1942"],
+            achievementNames: [],
+            trophyNames: []
+        },
+        {
+            email: "42user2@transcendence.com",
+            password: "TestPassword1234",
+            role: Role.USER,
+            displayedName: "Evaluator 2",
+            titleNames: ["Inw Poker since 1942"],
+            achievementNames: [],
+            trophyNames: []
+        },
+        {
+            email: "42user3@transcendence.com",
+            password: "TestPassword1234",
+            role: Role.USER,
+            displayedName: "Evaluator 3",
+            titleNames: ["Inw Poker since 1942"],
+            achievementNames: [],
+            trophyNames: []
+        },
+        {
+            email: "42user4@transcendence.com",
+            password: "TestPassword1234",
+            role: Role.USER,
+            displayedName: "Evaluator 4",
+            titleNames: ["Inw Poker since 1942"],
+            achievementNames: [],
+            trophyNames: []
+        },
+    ]
+}
+
 export async function seeding_users(titleMap: Map<string,string>, trophyMap: Map<string,string>, achievementMap: Map<string,string>, defaultTitleId: string | null) {
 
     console.log("seeding user database");
@@ -192,6 +234,8 @@ export async function seeding_users(titleMap: Map<string,string>, trophyMap: Map
             achievementNames: [],
             trophyNames: []
         },
+        ...fortyTwoEvaluatorUsers(),
+
 
     ], {
         titleMap: titleMap,
