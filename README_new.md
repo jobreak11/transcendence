@@ -17,7 +17,7 @@ This project has used artificial intelligence to assist the process in categorie
 - **Code suggestions and assistances** to suggest solutions and assists in repetitive coding format for faster progress
 - **Debugging** to help identify issues and bugs caused by the programs and modules for more efficient on-point fixes
 
-***<u>All AI generated content ahas been reviewed, edited, and finalized by team members</u>***
+***<u>All AI generated content has been reviewed, edited, and finalized by team members</u>***
 
 ## Technical Overview
 ### Technical Stack
