@@ -4,12 +4,20 @@
 ## Description
 Transcend 888 is an online web poker game application designed for players to connect and play remotely anywhere. Similar to gaming online platforms, players can create an account, play poker with friends or strangers via casual lobby rooms, ranked, or via limited time tournaments, while tracking your progress to show off your friends.
 
-**Key Features**
+### Key Features
 - **Account Profile** that tracks your progress and can edit your profile
 - **Ranking System** for those who want to get competitive in poker
 - **Achievements & Trophies** to display your progress and showoff to other players
 - **Tournament Events** for a chance of acquiring exclusive achievements and trophies
 - **Free of Charge** no top-up, no microtransactions, all for free and for fun
+
+### AI Disclosure
+This project has used artificial intelligence to assist the process in categories below:
+- **Pre-prototyping** to generate possible outcomes of certain methods/approaches to assess optimal pathways to pursue
+- **Code suggestions and assistances** to suggest solutions and assists in repetitive coding format for faster progress
+- **Debugging** to help identify issues and bugs caused by the programs and modules for more efficient on-point fixes
+
+***<u>All AI generated content ahas been reviewed, edited, and finalized by team members</u>***
 
 ## Technical Overview
 ### Technical Stack
@@ -24,6 +32,27 @@ Transcend 888 is an online web poker game application designed for players to co
 | **Redis Management UI** | Redis Commander | `0.9.0` | `node:alpine3.24` | Web GUI for inspecting Redis keys, TTLs, and real-time in-memory data structures. |
 | **Container Log Viewer** | Dozzle | `amir20/dozzle:pr-5708-alpine` | Alpine Linux | Real-time web-based log aggregation and monitoring across all running Docker containers. |
 
+**Justification** <!--AI gen-->
+
+- **Nginx:** We use Nginx as the mandatory single entry point for the application. It handles TLS termination, isolates internal container ports, serves frontend assets, and routes HTTP and WebSocket traffic to Next.js or NestJS. The Alpine image keeps the proxy lightweight and reproducible.
+
+- **Next.js:** Next.js provides React-based routing, Server Components, Server-Side Rendering, TypeScript support, and automatic code splitting. It allows server-rendered page shells and layouts to load quickly while keeping real-time game, chat, and matchmaking views as optimized Client Components.
+
+- **NestJS:** NestJS provides a modular backend architecture based on Controllers, Providers, Modules, Guards, and Interceptors. This enforces separation of concerns, native TypeScript decorators, dependency injection, testability, and clean integration with WebSockets and authentication.
+
+- **PostgreSQL:** PostgreSQL is used as the primary relational database because players, profiles, matches, rankings, friendships, and transactions require strict relationships and referential integrity. Its ACID guarantees prevent corrupted or inconsistent state when concurrent operations modify shared records.
+
+- **Redis:** Redis handles ephemeral, high-frequency state that does not belong in PostgreSQL, including cached data, sessions, refresh-token blacklists, rate limiting, presence tracking, and real-time synchronization. The ioredis client also supports Pub/Sub for distributed WebSocket events.
+
+- **Adminer:** Adminer provides a lightweight browser-based interface for inspecting schemas, running SQL, and verifying migrations and live records. It is faster and less resource-intensive than alternatives such as phpMyAdmin and is useful during development and project evaluation.
+
+- **Redis Commander:** Redis Commander provides visual access to Redis keys, values, expiration times, and real-time data structures. It complements the Redis backend by making session and game-state debugging easier during development and evaluation.
+
+- **Node.js Alpine:** The shared `node:alpine3.24` base provides one consistent Node.js runtime for Next.js, NestJS, and Redis Commander. Alpine’s small image size reduces disk usage and build time while improving container reproducibility.
+
+- **Package Management:** We use pnpm instead of npm because it uses a shared content-addressable store, strict dependency isolation, and faster installation. This avoids duplicated packages across services and provides better monorepo workspace support.
+
+
 ### Database Schema
 <img src="Transcendence Poker Database.svg" alt="Schema Diagram">
 
@@ -33,16 +62,25 @@ Transcend 888 is an online web poker game application designed for players to co
 | Web | Use a framework for both the frontend and backend | Major | 2 |
 | Web | Implement real-time features using WebSockets | Major | 2 |
 | Web | Allow users to interact with other users | Major | 2 |
+| Web | Public API to interact with the database with secured API key | Major | 2 |
+| Web | Use an ORM for the database | Minor | 1 |
+| Accessibility | Custom-made design system with reusable components | Minor | 1 |
+| Accessibility | Support multiple languages | Minor | 1 |
+| Accessibility | Support multiple web browsers | Minor | 1 |
 | Gaming | Implement a complete web-based game where users can play against each other | Major | 2 |
 | Gaming | Enable two players on separate computers to play the same game in real-time | Major | 2 |
+| Gaming | Multiplayer game mode for more than two players | Major | 2 |
+| Gaming | Implement a tournament system | Minor | 1 |
 | Gaming | Game customization options | Minor | 1 |
+| Gaming | Gamification rewards system | Minor | 1 |
+| Gaming | Implement spectator mode | Minor | 1 |
 | User Management | Standard user management and authentication | Major | 2 |
+| User Management | Advenced mission systems | Major | 2 |
 | User Management | Implement remote authentication with OAuth 2.0 | Minor | 1 |
 | User Management | Game statistics and match history | Minor | 1 |
-| User Management | User activity analytics and insights dashboard | Minor | 1 |
-| **Total** | | | **16** |
+| **Total** | | | **28** |
 
-### Justification and implementation
+### Justification and Implementation
 
 ## Team Information
 | Member | Role | Responsibilities |

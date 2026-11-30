@@ -1,0 +1,128 @@
+### Justification and Implementation
+
+#### Use a framework for both the frontend and backend
+
+Transcend 888 uses Next.js 16 for the frontend and NestJS for the backend, both written in TypeScript.
+
+Next.js provides routing, Server and Client Components, and reactive UI state for lobbies, profiles, chat, matchmaking, and poker gameplay. NestJS provides a modular backend architecture with controllers, services, dependency injection, guards, DTO validation, and domain-specific modules.
+
+Nginx acts as the reverse proxy and single entry point for the application. Zod and OpenAPI-generated TypeScript types maintain consistent validation and API contracts across the frontend and backend.
+
+#### Implement real-time features using WebSockets
+
+The application uses Socket.IO for real-time communication. Separate gateways handle lobby and chat events, ranked matchmaking, and poker matches.
+
+The WebSocket system updates connected clients for lobby membership, chat messages, matchmaking status, player actions, betting rounds, card updates, and match results. Connection gateways authenticate clients using JWT access tokens and handle connection, disconnection, and reconnection lifecycle events.
+
+#### Allow users to interact with other users
+
+User interaction is implemented through public and private chat rooms, persistent chat history, friend requests, friendship management, and public user profiles.
+
+Users can send and receive messages, manage their friend lists, view user profiles, and interact through lobby and game rooms. PostgreSQL persists users and relationships, while Redis stores frequently accessed presence, friendship, lobby, and chat state.
+
+#### Public API to interact with the database with secured API key
+
+The backend exposes dedicated `/public-api` routes for retrieving public user and user-statistics data. Access is protected by a custom Fastify guard that requires an `x-api-key` header and verifies the key against a SHA-256 hash stored in the database.
+
+API keys are role-controlled, rate-limited, and cached in Redis after validation. Users can create or revoke their own keys through protected routes, while developer and administrator roles receive additional key-management permissions. Swagger documents the API-key authentication scheme and public endpoints.
+
+#### Use an ORM for the database
+
+The backend uses Drizzle ORM with the PostgreSQL Node.js driver for typed database access. Drizzle schemas model users, profiles, friendships, chat records, matches, statistics, achievements, trophies, titles, tournaments, and API keys, while Drizzle Kit supports schema configuration and migrations.
+
+Queries use typed tables and explicit relations, allowing the TypeScript compiler to validate column names and result structures. This is implemented throughout the domain database services rather than relying on raw SQL for normal application operations.
+
+#### Custom-made design system with reusable components
+
+The Next.js frontend uses reusable React components and shared design tokens for recurring interface elements. The implementation includes shared buttons, profile cards, room rows, forms, dialogs, game-board sections, action controls, and language-switching components.
+
+Tailwind CSS utilities, CSS variables, shared class names, and application-wide styles in `global.css` and `style.css` provide a consistent visual language across lobby, profile, chat, game, tournament, and administration screens. Components are reused instead of duplicating each screen's markup and behavior.
+
+#### Support multiple languages
+
+The frontend implements a React language provider and language switcher with English, Thai, and Chinese dictionaries. Localized text covers navigation, lobby rooms, game controls, profiles, match history, settings, and spectator and player labels.
+
+The selected language is stored in application state and persisted in the browser, so users can switch locales without navigating to a separate page. The same dictionary keys are shared across components to keep localized interfaces consistent.
+
+#### Support multiple web browsers
+
+The application uses standard browser technologies exposed by Next.js and React, including responsive CSS layouts, WebSocket/Socket.IO clients, browser-native form controls, and standard HTTP APIs. UI styles and controls use broadly supported CSS and responsive sizing rather than a single browser's proprietary layout engine.
+
+Socket.IO provides transport fallback and reconnection behavior when browser WebSocket support or network conditions vary. Final browser compatibility should be confirmed with explicit testing in Chromium/Chrome, Firefox, and Safari, because the repository currently does not show a dedicated cross-browser test suite or browser matrix.
+
+#### Implement a complete web-based game where users can play against each other
+
+The primary game is Texas Hold'em poker.
+
+The backend implements betting rounds, blinds, antes, player turns, pots, hand ranking, showdown calculations, and win/loss determination. Redis maintains active table and hand state, while PostgreSQL stores completed matches and player results.
+
+The Next.js game interface displays the public table state, private cards, available player actions, betting information, and match progress.
+
+#### Enable two players on separate computers to play the same game in real-time
+
+Poker matches use authenticated Socket.IO connections with private player rooms and shared game-room state.
+
+Each browser client receives common table updates as well as private cards assigned to that specific player. Redis stores active match and lobby state, allowing multiple separate devices to participate in the same match. The game gateway handles player joins, leaves, disconnections, timers, state synchronization, and reconnection-related state restoration.
+
+#### Multiplayer game mode for more than two players
+
+Poker lobbies support up to eight players in a configurable room. Lobby game settings validate `maxPlayer` and `maxSpectator` values, enforce the configured limits when users join, and track active players and spectators in Redis.
+
+The game server maintains player seats, player turns, betting rounds, pots, showdown results, and table state for all room participants. More than two browser clients can therefore join and participate in the same poker table simultaneously.
+
+#### Implement a tournament system
+
+The tournament module provides registration, tournament lifecycle state, rounds, groups, participants, matchmaking, and result persistence. A tournament moves through registration and scheduling states and creates structured game groups for registered players.
+
+The frontend lists available tournaments, shows registration deadlines and participant counts, allows registration or cancellation, and displays tournament details and group state. The backend schedules the first hand, records tournament match results, and persists tournament and round information in PostgreSQL.
+
+#### Game customization options
+
+Lobby game settings support Beginner, Pro, Turbo, and Custom formats.
+
+Beginner, Pro, and Turbo provide predefined starting chips, big blind, and ante values. Custom format lets the room creator set starting chips and the big blind within validated limits. Lobby settings also control player and spectator limits, public or private visibility, and optional room passwords.
+
+#### Gamification rewards system
+
+Transcend 888 implements progression rewards through achievements, trophies, titles, rank points, and account statistics. Backend endpoints allow users to view available achievements and titles, retrieve earned items, and track achievement counts.
+
+Database relations persist awarded achievements and titles, while match statistics update rank points and match outcomes. The frontend displays rewards on profiles and account surfaces, giving users visible goals and persistent progression for continued play.
+
+#### Implement spectator mode
+
+Users can join a lobby or poker table as a spectator instead of a player. Lobby settings configure a maximum spectator count, Redis tracks active spectator membership and roles, and WebSocket notifications update the lobby member lists.
+
+Spectators receive common table and match updates without receiving private cards or placing bets. The game and lobby APIs allow players and spectators to be distinguished, and the frontend provides separate spectator counts and membership states.
+
+#### Standard user management and authentication
+
+The user system manages profiles, avatars, roles, titles, friendships, and authentication data.
+
+Users can update profile information, upload avatars with default fallbacks, manage friends, view profile pages, and use role-protected application features. Local passwords are hashed with Argon2. JWT access and refresh tokens provide session authentication, while NestJS guards enforce protected endpoint permissions.
+
+Drizzle ORM provides typed database access and migrations for persistent PostgreSQL data.
+
+#### Advanced mission systems
+
+The project currently implements achievements and stat-based progression rewards, but it does not expose a dedicated mission or quest engine with mission definitions, objectives, progress counters, and reward claiming. The existing achievement and title modules provide a foundation that can support this module with mission-specific tables and progress rules.
+
+Therefore, the current implementation should not be presented as a completed advanced mission system. It is more accurate to count it as implemented only when the project adds active mission definitions, player objective progress, completion validation, deadlines or reset behavior, and mission reward delivery.
+
+#### Implement remote authentication with OAuth 2.0
+
+The authentication module implements Passport OAuth 2.0 strategies for Google and 42 Intra.
+
+Each provider has dedicated login and callback routes, OAuth configuration, and a profile validation strategy. An external login creates or validates the corresponding local account and then issues the application's JWT access and refresh credentials for subsequent REST API and WebSocket access.
+
+#### Game statistics and match history
+
+The game system records statistics and match results in PostgreSQL.
+
+Persistent data includes wins, losses, draws, rank points, match type, opponents, match dates, and rank progression. Ranked matches expose rank-point totals and rank ordering, while match-history endpoints provide individual and paginated match records. Achievements and titles provide additional progression tracking.
+
+<!-- NO LONGER HAVE THIS MODULE
+#### User activity analytics and insights dashboard
+
+The administration dashboard provides operational and user-activity metrics. It retrieves the total registered-user count, recent users, available titles, lobby rooms, backend availability, and other system summary information through protected API endpoints.
+
+The dashboard refreshes metrics on demand and provides a central view for inspecting users, roles, titles, and active lobbies. Interactive charts, custom date ranges, and PDF/CSV export should be noted as planned advanced analytics features rather than existing functionality. -->
