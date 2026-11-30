@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 
 interface MatchHistory {
   tableSessionId: string;
+  gameMatchId?: string;
   totalHandsPlayed: number;
   matchStartedAt: string;
   matchEndedAt: string;
@@ -69,10 +70,10 @@ function isTournamentMatchOutcome(value: unknown): value is TournamentMatchOutco
 }
 
 async function getTournamentMatchOutcome(
-  tableSessionId: string,
+  gameMatchId: string,
 ): Promise<TournamentMatchOutcome | null> {
   const response = await fetch(
-    `/api/tournament/match-result/${encodeURIComponent(tableSessionId)}`,
+    `/api/tournament/match-result/${encodeURIComponent(gameMatchId)}`,
     { cache: "no-store" },
   );
   if (response.status === 404) return null;
@@ -142,6 +143,7 @@ function isMatchHistory(value: unknown): value is MatchHistory {
 
   return "tableSessionId" in value
     && typeof value.tableSessionId === "string"
+    && (!("gameMatchId" in value) || typeof value.gameMatchId === "string")
     && "totalHandsPlayed" in value
     && typeof value.totalHandsPlayed === "number"
     && Number.isSafeInteger(value.totalHandsPlayed)
@@ -301,6 +303,11 @@ export default function MatchHistoryPageContent({
 
   useEffect(() => {
     if (!history || isRankedMatch) return;
+    const gameMatchId = history.gameMatchId;
+    if (!gameMatchId) {
+      setIsCheckingTournamentOutcome(false);
+      return;
+    }
 
     let active = true;
     let retryTimer: number | undefined;
@@ -311,7 +318,7 @@ export default function MatchHistoryPageContent({
 
     const checkOutcome = async () => {
       try {
-        const outcome = await getTournamentMatchOutcome(history.tableSessionId);
+        const outcome = await getTournamentMatchOutcome(gameMatchId);
         if (!active) return;
         if (outcome?.status === "PENDING" && attempts < 20) {
           attempts += 1;

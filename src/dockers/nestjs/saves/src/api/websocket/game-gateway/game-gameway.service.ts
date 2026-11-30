@@ -754,25 +754,9 @@ export class GameGatewayService implements OnModuleInit {
       })),
     };
 
-    if (matchProgress.matchComplete) {
-      await this.gameRedisService.saveCompletedMatchState(
-        state.tableSessionId,
-        result,
-      );
-    }
     await this.gameRedisService.delHand(state.tableSessionId);
 
-    //this.requireServer()
-    //  .to(this.tableRoom(state.tableSessionId))
-    //  .emit('poker:state', result);
-    this.server
-      ?.to(room_game_specific_room(state.tableSessionId))
-      .emit(event_game_poker_state.to_client(), result);
-
-    this.logger.log(`Hand ${state.handId} settled for table ${state.tableSessionId}`);
     if (matchProgress.matchComplete) {
-
-
       const nextHandTimer = this.nextHandTimers.get(state.tableSessionId);
       if (nextHandTimer) clearTimeout(nextHandTimer);
       this.nextHandTimers.delete(state.tableSessionId);
@@ -782,6 +766,7 @@ export class GameGatewayService implements OnModuleInit {
         result.matchEndedAt ? new Date(result.matchEndedAt) : new Date(),
         result.tableSessionId
       );
+      result.gameMatchId = savedMatch.id;
 
       await this.lobbyRedisService.setLobbyRoomStatus(result.tableSessionId, LobbyRoomStatus.WAITING);
 
@@ -795,6 +780,21 @@ export class GameGatewayService implements OnModuleInit {
         matchProgress,
       );
 
+      await this.gameRedisService.saveCompletedMatchState(
+        state.tableSessionId,
+        result,
+      );
+    }
+
+    //this.requireServer()
+    //  .to(this.tableRoom(state.tableSessionId))
+    //  .emit('poker:state', result);
+    this.server
+      ?.to(room_game_specific_room(state.tableSessionId))
+      .emit(event_game_poker_state.to_client(), result);
+
+    this.logger.log(`Hand ${state.handId} settled for table ${state.tableSessionId}`);
+    if (matchProgress.matchComplete) {
       await Promise.all([
         this.gameRedisService.delButton(result.tableSessionId),
         this.gameRedisService.delCompletedMatchState(result.tableSessionId),

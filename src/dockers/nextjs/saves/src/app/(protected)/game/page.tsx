@@ -68,6 +68,7 @@ function isPublicGameState(value: unknown): value is PublicGameState {
     && (!("cycleComplete" in value) || typeof value.cycleComplete === "boolean")
     && (!("matchComplete" in value) || typeof value.matchComplete === "boolean")
     && (!("isRankedMatch" in value) || typeof value.isRankedMatch === "boolean")
+    && (!("gameMatchId" in value) || typeof value.gameMatchId === "string")
     && (!("totalHandsPlayed" in value) || typeof value.totalHandsPlayed === "number")
     && (!("matchStartedAt" in value) || typeof value.matchStartedAt === "string")
     && (!("matchEndedAt" in value) || typeof value.matchEndedAt === "string")
@@ -380,6 +381,7 @@ export default function Page() {
           matchStartedAt: state.matchStartedAt,
           matchEndedAt: state.matchEndedAt,
           isRankedMatch: state.isRankedMatch ?? false,
+          ...(state.gameMatchId ? { gameMatchId: state.gameMatchId } : {}),
           playerId: userId,
           playerPlaces: state.playerPlaces,
           playerStats: state.playerStats ?? {},

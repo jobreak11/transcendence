@@ -4,6 +4,7 @@ import { UserService } from "../../../../modules/user/user.service.js";
 import { of } from "rxjs";
 import { GetGameMatchDto } from "./dtos/getGameMatches.dto.js";
 import { FullGameMatchDto } from "./dtos/full-game-match.dto.js";
+import { GameType } from "../../../../infrastructure/drizzle/schema/game_matches/game_matches.schema.js";
 
 @Injectable()
 export class InternalGameMatchesService {
@@ -52,10 +53,9 @@ export class InternalGameMatchesService {
     async findMatch(gameMatchId: string, userId: string): Promise<FullGameMatchDto> {
 
         const match = await this.gameDatabaseService.findOne(gameMatchId);
-        const [tournament] = await this.gameDatabaseService.getTournamentMatchDetails(
-            userId,
-            [gameMatchId],
-        );
+        const tournament = match.gameType === GameType.TOURNAMENT
+            ? (await this.gameDatabaseService.getTournamentMatchDetails(userId, [gameMatchId]))[0]
+            : undefined;
 
         const formattedUserResult = match.user_game_matches.map((value) => {
 

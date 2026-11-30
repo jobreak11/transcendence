@@ -63,7 +63,6 @@ export const tournamentGroups = pgTable("tournament_groups", {
   id: uuid("id").primaryKey().$defaultFn(() => uuidv7()),
   roundId: uuid("round_id").notNull().references(() => tournamentRounds.id, { onDelete: "cascade" }),
   groupNumber: integer("group_number").notNull(),
-  lobbyPinId: varchar("lobby_pin_id", { length: 6 }).notNull().unique(),
   gameMatchId: uuid("game_match_id").references(() => game_matches.id, { onDelete: "set null" }),
   status: tournamentGroupStatusEnum("status").notNull().default(TournamentGroupStatus.IN_PROGRESS),
   startAt: timestamp("start_at", { withTimezone: true }).notNull(),

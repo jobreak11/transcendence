@@ -30,7 +30,6 @@ type TournamentSummary = {
 type TournamentGroup = {
   id: string;
   groupNumber: number;
-  lobbyPinId: string;
   startAt: string;
   status: "IN_PROGRESS" | "COMPLETED";
   players: {

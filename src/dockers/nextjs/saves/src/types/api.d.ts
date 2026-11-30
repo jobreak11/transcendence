@@ -4021,6 +4021,7 @@ export interface operations {
         parameters: {
             query: {
                 gameMatchId: string;
+                userId?: string;
             };
             header?: never;
             path?: never;

@@ -44,13 +44,13 @@ export class InternalTournamentController {
     return this.tournamentService.list(request.user.id);
   }
 
-  @Get("match-result/:lobbyPinId")
+  @Get("match-result/:gameMatchId")
   @ApiOperation({ summary: "Get the current user's tournament match outcome" })
   matchResult(
     @Req() request: AuthenticatedRequest,
-    @Param("lobbyPinId") lobbyPinId: string,
+    @Param("gameMatchId", new ParseUUIDPipe({ version: "all" })) gameMatchId: string,
   ) {
-    return this.tournamentService.getMatchOutcome(lobbyPinId, request.user.id);
+    return this.tournamentService.getMatchOutcome(gameMatchId, request.user.id);
   }
 
   @Post()
