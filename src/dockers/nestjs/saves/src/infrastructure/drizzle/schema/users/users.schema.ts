@@ -59,7 +59,7 @@ const insertUserSchema = createInsertSchema(users, {
   password: (schema) => schema.min(8),
   //displayName: (schema) => schema.min(1).nullish(),
   //avatarUrl: z.url().max(500).nullish(),
-  role: z.enum(Role).default(Role.USER),
+  role: z.enum(Role),
   createdAt: z.coerce.date().optional()
 }).strict();
 

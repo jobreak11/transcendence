@@ -294,6 +294,7 @@ export class UserService {
       data.password = await argon2.hash(data.password);
     }
 
+
     try {
 
       const result = await this.db.transaction(async (tx): Promise<UserAndProfileDto> => {

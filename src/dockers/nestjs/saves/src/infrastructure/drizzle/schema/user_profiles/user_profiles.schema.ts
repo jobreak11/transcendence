@@ -43,7 +43,7 @@ const insertUserProfileSchema = createInsertSchema(user_profiles, {
   displayName: (schema) => schema.min(1).nullish(),
   avatarUrl: z.string().max(500).nullish(),
   pronoun: z.enum(PronounType).nullish(),
-  cardTheme: z.enum(PokerCardTheme).default(PokerCardTheme.STANDARD).optional()
+  cardTheme: z.enum(PokerCardTheme).optional()
 }).strict()
 
 export const userProfileSchema = {

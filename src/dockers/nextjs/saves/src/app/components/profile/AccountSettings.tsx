@@ -89,9 +89,14 @@ export default function AccountSettings({
   const [message, setMessage] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
-  const [isAdmin, setIsAdmin] = useState(false);
 
   const isBusy = isSaving || isUploading;
+
+  const hasAdminRole = ["admin", "sysadmin", "system_admin"].includes(
+    profile.role?.toLowerCase() ?? "",
+  );
+
+  const [isAdmin, setIsAdmin] = useState<boolean>(hasAdminRole);
 
   /*
    * When ProfilePage receives new information from
@@ -131,30 +136,36 @@ export default function AccountSettings({
    * or a failed status (e.g., 401/403) if validation fails.
    */
   useEffect(() => {
-    const controller = new AbortController();
+  if (hasAdminRole) {
+    setIsAdmin(true);
+    return;
+  }
 
-    async function checkAdminStatus() {
-      try {
-        const response = await fetch("/api/auth/admin/check", {
-          method: "GET",
-          credentials: "include",
-          signal: controller.signal,
-        });
+  const controller = new AbortController();
 
-        setIsAdmin(response.ok);
-      } catch (error) {
-        if ((error as Error).name !== "AbortError") {
-          setIsAdmin(false);
-        }
+  async function checkAdminStatus() {
+    try {
+      const response = await fetch("/api/auth/admin/check", {
+        method: "GET",
+        credentials: "include",
+        cache: "no-store", // Prevent browser from caching a previous 401/403
+        signal: controller.signal,
+      });
+
+      setIsAdmin(response.ok);
+    } catch (error) {
+      if ((error as Error).name !== "AbortError") {
+        setIsAdmin(false);
       }
     }
+  }
 
-    checkAdminStatus();
+  checkAdminStatus();
 
-    return () => {
-      controller.abort();
-    };
-  }, []);
+  return () => {
+    controller.abort();
+  };
+}, [hasAdminRole]);
 
   const handleSubmit: FormSubmitHandler = async (event) => {
     event.preventDefault();

@@ -236,9 +236,9 @@ export class InternalUsersUserController {
       ttl: THROTTLER_USER_PROFILE_UPDATE_TTL
     }
   })
-  async update(@Req() req:any, @Body(new ZodValidationPipe(updateUserSchema)) updateUserDto: UpdateUserDto)
-  : Promise<GetUserProfileDto>
-  {
+  async update(@Req() req:any,
+    @Body(new ZodValidationPipe(updateUserSchema)) updateUserDto: UpdateUserDto
+  ) : Promise<GetUserProfileDto> {
     //throw new NotImplementedException('still not implement')
 
     const result = await this.userService.update(req.user.id, updateUserDto);
