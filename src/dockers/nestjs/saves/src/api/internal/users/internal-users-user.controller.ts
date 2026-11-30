@@ -14,6 +14,7 @@ import { ZodValidationPipe } from "../../../pipes/ZodValidationPipe.js";
 import { UpdateUserDto, updateUserSchema } from "../../../modules/user/dto/update-user.dto.js";
 import { HttpAllExceptionsFilter } from "../../filters/HttpAllExceptionsFilter.js";
 import { IpThrottlerGuard } from "../../../modules/auth/guards/ip-throttler/ip-throttler.guard.js";
+import { IsUserOnlineDto } from "./dtos/is-user-online.dto.js";
 
 @ApiTags("Users")
 @UseFilters(HttpAllExceptionsFilter)
@@ -263,6 +264,32 @@ export class InternalUsersUserController {
   }
   
 
+
+  @Get('is-online')
+  async isUserOnline(
+    @Req() req: any,
+    @Query('userId', new ParseUUIDPipe({optional: true})) userId?: string,
+  ): Promise<IsUserOnlineDto> {
+
+    if (userId) {
+
+      const [found, result] = await Promise.all([
+        this.userService.findOne(userId),
+        this.userService.isUserOnline(userId)
+      ])
+
+      return {
+        is_online: result
+      }
+    }
+    else {
+
+      const result = await this.userService.isUserOnline(req.user.id);
+      return {
+        is_online: result
+      }
+    }
+  }
 
 
 

@@ -249,6 +249,22 @@ export interface paths {
         patch: operations["InternalUsersUserController_update"];
         trace?: never;
     };
+    "/user/is-online": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["InternalUsersUserController_isUserOnline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/user/dev/setRole": {
         parameters: {
             query?: never;
@@ -1755,6 +1771,10 @@ export interface components {
             /** @description the user profile details */
             user_profile?: components["schemas"]["BaseUserProfileDto"];
         };
+        IsUserOnlineDto: {
+            /** @description check whether user is online */
+            is_online: boolean;
+        };
         UserSetRoleDto: {
             /** @description target user id to set role */
             userId: string;
@@ -1992,12 +2012,12 @@ export interface components {
         ChatRoomMemberDto: {
             /**
              * @description user uuid
-             * @example 01a228cd-9005-753c-90c9-7026ea5c5a9d
+             * @example 01a22baa-4b78-7667-867e-9b8eb5f5c87f
              */
             userId: string;
             /**
              * @description chat room uuid
-             * @example 01a228cd-9007-7254-ab6e-4c958b47957b
+             * @example 01a22baa-4b7a-743a-99e8-243aa2d41d8f
              */
             chatRoomId: string;
             /**
@@ -2498,18 +2518,18 @@ export interface components {
             condition: string | null;
             /**
              * @description title uuid linked to this achievement.
-             * @example 01a228cd-9014-735a-a2e6-89aeba0ad7bc
+             * @example 01a22baa-4b87-7109-a072-c4f79d62fd6a
              */
             titleId: string | null;
             /**
              * @description trophy uuid linked to this achievement
-             * @example 01a228cd-9014-735a-a2e6-8dfc986b581c
+             * @example 01a22baa-4b87-7109-a072-ca52ee705fcd
              */
             trophyId: string | null;
             /**
              * Format: date-time
              * @description the time this achivement was created
-             * @example 2026-11-29T19:34:50.132Z
+             * @example 2026-11-30T08:55:10.471Z
              */
             createdAt: string;
             /** @description the title details */
@@ -2520,18 +2540,18 @@ export interface components {
         GetUserAchievementDto: {
             /**
              * @description the uuid of user that have this achievement
-             * @example 01a228cd-9014-735a-a2e6-9736eb3247f0
+             * @example 01a22baa-4b87-7109-a072-d200a71f8cc5
              */
             userId: string;
             /**
              * @description this uuid of the achievement this user got
-             * @example 01a228cd-9014-735a-a2e6-985eb07d4206
+             * @example 01a22baa-4b88-718c-8b6c-9d5f204bf765
              */
             achievementId: string;
             /**
              * Format: date-time
              * @description the date when this user got the achievement
-             * @example 2026-11-29T19:34:50.132Z
+             * @example 2026-11-30T08:55:10.472Z
              */
             unlockedAt: string;
             /** @description the achievement data */
@@ -2548,7 +2568,7 @@ export interface components {
         GetAchievementDto: {
             /**
              * @description the uuid
-             * @example 01a228cd-9013-75f8-b54c-48b8017f3ed6
+             * @example 01a22baa-4b86-71bb-bef8-ef881a71afc8
              */
             id: string;
             /**
@@ -2568,18 +2588,18 @@ export interface components {
             condition: string | null;
             /**
              * @description title uuid linked to this achievement.
-             * @example 01a228cd-9014-735a-a2e6-89aeba0ad7bc
+             * @example 01a22baa-4b87-7109-a072-c4f79d62fd6a
              */
             titleId: string | null;
             /**
              * @description trophy uuid linked to this achievement
-             * @example 01a228cd-9014-735a-a2e6-8dfc986b581c
+             * @example 01a22baa-4b87-7109-a072-ca52ee705fcd
              */
             trophyId: string | null;
             /**
              * Format: date-time
              * @description the time this achivement was created
-             * @example 2026-11-29T19:34:50.132Z
+             * @example 2026-11-30T08:55:10.471Z
              */
             createdAt: string;
             /** @description the title details */
@@ -2605,25 +2625,25 @@ export interface components {
             condition?: string | null;
             /**
              * @description title uuid linked to this achievement.
-             * @example 01a228cd-9014-735a-a2e6-89aeba0ad7bc
+             * @example 01a22baa-4b87-7109-a072-c4f79d62fd6a
              */
             titleId?: string | null;
             /**
              * @description trophy uuid linked to this achievement
-             * @example 01a228cd-9014-735a-a2e6-8dfc986b581c
+             * @example 01a22baa-4b87-7109-a072-ca52ee705fcd
              */
             trophyId?: string | null;
             /**
              * Format: date-time
              * @description the time this achivement was created
-             * @example 2026-11-29T19:34:50.132Z
+             * @example 2026-11-30T08:55:10.471Z
              */
             createdAt?: string;
         };
         AchievementDto: {
             /**
              * @description the uuid
-             * @example 01a228cd-9013-75f8-b54c-48b8017f3ed6
+             * @example 01a22baa-4b86-71bb-bef8-ef881a71afc8
              */
             id: string;
             /**
@@ -2643,18 +2663,18 @@ export interface components {
             condition: string | null;
             /**
              * @description title uuid linked to this achievement.
-             * @example 01a228cd-9014-735a-a2e6-89aeba0ad7bc
+             * @example 01a22baa-4b87-7109-a072-c4f79d62fd6a
              */
             titleId: string | null;
             /**
              * @description trophy uuid linked to this achievement
-             * @example 01a228cd-9014-735a-a2e6-8dfc986b581c
+             * @example 01a22baa-4b87-7109-a072-ca52ee705fcd
              */
             trophyId: string | null;
             /**
              * Format: date-time
              * @description the time this achivement was created
-             * @example 2026-11-29T19:34:50.132Z
+             * @example 2026-11-30T08:55:10.471Z
              */
             createdAt: string;
         };
@@ -2676,43 +2696,43 @@ export interface components {
             condition: string | null;
             /**
              * @description title uuid linked to this achievement.
-             * @example 01a228cd-9014-735a-a2e6-89aeba0ad7bc
+             * @example 01a22baa-4b87-7109-a072-c4f79d62fd6a
              */
             titleId: string | null;
             /**
              * @description trophy uuid linked to this achievement
-             * @example 01a228cd-9014-735a-a2e6-8dfc986b581c
+             * @example 01a22baa-4b87-7109-a072-ca52ee705fcd
              */
             trophyId: string | null;
             /**
              * Format: date-time
              * @description the time this achivement was created
-             * @example 2026-11-29T19:34:50.132Z
+             * @example 2026-11-30T08:55:10.471Z
              */
             createdAt: string;
         };
         UserAchievementDto: {
             /**
              * @description the uuid of user that have this achievement
-             * @example 01a228cd-9014-735a-a2e6-9736eb3247f0
+             * @example 01a22baa-4b87-7109-a072-d200a71f8cc5
              */
             userId: string;
             /**
              * @description this uuid of the achievement this user got
-             * @example 01a228cd-9014-735a-a2e6-985eb07d4206
+             * @example 01a22baa-4b88-718c-8b6c-9d5f204bf765
              */
             achievementId: string;
             /**
              * Format: date-time
              * @description the date when this user got the achievement
-             * @example 2026-11-29T19:34:50.132Z
+             * @example 2026-11-30T08:55:10.472Z
              */
             unlockedAt: string;
         };
         TrophyDto: {
             /**
              * @description the id of the trophy
-             * @example 01a228cd-9014-735a-a2e6-90141dfe759d
+             * @example 01a22baa-4b87-7109-a072-cce4ecec078a
              */
             id: string;
             /**
@@ -2734,7 +2754,7 @@ export interface components {
             /**
              * Format: date-time
              * @description the date this trophy unlocked to this user
-             * @example 2026-11-29T19:34:50.135Z
+             * @example 2026-11-30T08:55:10.474Z
              */
             unlockedAt: string;
             /** @description the trophy details */
@@ -2751,7 +2771,7 @@ export interface components {
         GetTrophyDto: {
             /**
              * @description the id of the trophy
-             * @example 01a228cd-9014-735a-a2e6-90141dfe759d
+             * @example 01a22baa-4b87-7109-a072-cce4ecec078a
              */
             id: string;
             /**
@@ -2804,36 +2824,36 @@ export interface components {
         NewUserTrophyDto: {
             /**
              * @description the uuid of the user that got this trophy
-             * @example 01a228cd-9016-73f8-80c9-b41b6d129937
+             * @example 01a22baa-4b8a-7622-86ac-5ea7f0fdcf10
              */
             userId: string;
             /**
              * @description the uuid of the trophy
-             * @example 01a228cd-9016-73f8-80c9-bad00437af44
+             * @example 01a22baa-4b8a-7622-86ac-62fbe8f9ec6c
              */
             trophyId: string;
             /**
              * Format: date-time
              * @description the date this trophy unlocked to this user
-             * @example 2026-11-29T19:34:50.135Z
+             * @example 2026-11-30T08:55:10.474Z
              */
             unlockedAt: string;
         };
         UserTrophyDto: {
             /**
              * @description the uuid of the user that got this trophy
-             * @example 01a228cd-9016-73f8-80c9-b41b6d129937
+             * @example 01a22baa-4b8a-7622-86ac-5ea7f0fdcf10
              */
             userId: string;
             /**
              * @description the uuid of the trophy
-             * @example 01a228cd-9016-73f8-80c9-bad00437af44
+             * @example 01a22baa-4b8a-7622-86ac-62fbe8f9ec6c
              */
             trophyId: string;
             /**
              * Format: date-time
              * @description the date this trophy unlocked to this user
-             * @example 2026-11-29T19:34:50.135Z
+             * @example 2026-11-30T08:55:10.474Z
              */
             unlockedAt: string;
         };
@@ -3274,6 +3294,27 @@ export interface operations {
             };
         };
     };
+    InternalUsersUserController_isUserOnline: {
+        parameters: {
+            query?: {
+                userId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IsUserOnlineDto"];
+                };
+            };
+        };
+    };
     InternalUsersDeveloperController_setUserRole: {
         parameters: {
             query?: never;
@@ -3367,7 +3408,9 @@ export interface operations {
     InternalUsersDeveloperController_getBatchUsers: {
         parameters: {
             query: {
+                /** @description the limit */
                 limit: number;
+                /** @description the offset' */
                 offset: number;
             };
             header?: never;
@@ -3457,14 +3500,6 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TitleDto"];
-                };
-            };
             /** @description the titleId and titleName query cannot go together */
             403: {
                 headers: {
@@ -3760,7 +3795,9 @@ export interface operations {
     InternalFriendsController_makeFriendRequest: {
         parameters: {
             query?: {
+                /** @description target User Id */
                 targetUserId?: string;
+                /** @description target tag Id */
                 targetTagId?: string;
             };
             header?: never;
@@ -3780,7 +3817,9 @@ export interface operations {
     InternalFriendsController_acceptFriendRequest: {
         parameters: {
             query?: {
+                /** @description target User Id */
                 targetUserId?: string;
+                /** @description target tag Id */
                 targetTagId?: string;
             };
             header?: never;
@@ -3800,7 +3839,9 @@ export interface operations {
     InternalFriendsController_rejectFriendRequest: {
         parameters: {
             query?: {
+                /** @description target User Id */
                 targetUserId?: string;
+                /** @description target tag Id */
                 targetTagId?: string;
             };
             header?: never;
@@ -3820,7 +3861,9 @@ export interface operations {
     InternalFriendsController_blockUser: {
         parameters: {
             query?: {
+                /** @description target User Id */
                 targetUserId?: string;
+                /** @description target tag Id */
                 targetTagId?: string;
             };
             header?: never;
@@ -3922,6 +3965,7 @@ export interface operations {
     InternalLobbyController_swapLobbyMemberRole: {
         parameters: {
             query: {
+                /** @description target lobby pin id */
                 lobbyPinId: string;
             };
             header?: never;
@@ -3979,6 +4023,7 @@ export interface operations {
     InternalLobbyController_getLobbyMembers: {
         parameters: {
             query: {
+                /** @description target lobby pin id */
                 lobbyPinId: string;
             };
             header?: never;
@@ -4023,6 +4068,7 @@ export interface operations {
     InternalLobbyController_startGame: {
         parameters: {
             query: {
+                /** @description target lobby pin id */
                 lobbyPinId: string;
             };
             header?: never;
@@ -4044,6 +4090,7 @@ export interface operations {
     InternalLobbyController_oneLobby: {
         parameters: {
             query: {
+                /** @description target lobby pin id */
                 lobbyPinId: string;
             };
             header?: never;
@@ -4064,10 +4111,13 @@ export interface operations {
     };
     InternalGameMatchesUserController_getMatches: {
         parameters: {
-            query?: {
-                limit?: number;
-                offset?: number;
-                userId?: string;
+            query: {
+                /** @description the limit */
+                limit: number;
+                /** @description the offset' */
+                offset: number;
+                /** @description the target user Id */
+                userId: string;
             };
             header?: never;
             path?: never;
@@ -4108,9 +4158,11 @@ export interface operations {
     };
     InternalGameMatchesDeveloperController_allMatches: {
         parameters: {
-            query?: {
-                limit?: number;
-                offset?: number;
+            query: {
+                /** @description the limit */
+                limit: number;
+                /** @description the offset' */
+                offset: number;
             };
             header?: never;
             path?: never;
@@ -4130,13 +4182,13 @@ export interface operations {
     };
     InternalGameStatisticsUserController_allUserStats: {
         parameters: {
-            query?: {
-                /** @description Number of records to return (0 - 1000) */
-                limit?: number;
-                /** @description Number of records to skip (>= 0) */
-                offset?: number;
-                /** @description Order results by user rank */
-                orderByRank?: boolean;
+            query: {
+                /** @description the limit */
+                limit: number;
+                /** @description the offset' */
+                offset: number;
+                /** @description highest rank will comes first */
+                orderByRank: boolean;
             };
             header?: never;
             path?: never;
@@ -4162,13 +4214,13 @@ export interface operations {
     };
     InternalGameStatisticsUserController_findUserStats: {
         parameters: {
-            query?: {
-                /** @description UUID of the user (provide only 1 of userId, email, or tagId) */
-                userId?: string;
-                /** @description Email address of the user (provide only 1 of userId, email, or tagId) */
-                email?: string;
-                /** @description Tag ID of the user (provide only 1 of userId, email, or tagId) */
-                tagId?: string;
+            query: {
+                /** @description target User Id */
+                userId: Record<string, never>;
+                /** @description target User tagId */
+                tagId: Record<string, never>;
+                /** @description target User email */
+                email: Record<string, never>;
             };
             header?: never;
             path?: never;
@@ -4441,9 +4493,12 @@ export interface operations {
     };
     InternalTrophiesUserController_allUserThrophies: {
         parameters: {
-            query?: {
-                limit?: number;
-                offset?: number;
+            query: {
+                /** @description the limit */
+                limit: number;
+                /** @description the offset' */
+                offset: number;
+                /** @description target user Id */
                 userId?: string;
             };
             header?: never;
@@ -4525,9 +4580,11 @@ export interface operations {
     };
     InternalTrophiesDeveloperController_allTrophies: {
         parameters: {
-            query?: {
-                limit?: number;
-                offset?: number;
+            query: {
+                /** @description the limit */
+                limit: number;
+                /** @description the offset' */
+                offset: number;
             };
             header?: never;
             path?: never;
@@ -4821,9 +4878,11 @@ export interface operations {
     };
     InternalUsersApiDeveloperController_allApis: {
         parameters: {
-            query?: {
-                limit?: number;
-                offset?: number;
+            query: {
+                /** @description the limit */
+                limit: number;
+                /** @description the offset' */
+                offset: number;
             };
             header?: never;
             path?: never;

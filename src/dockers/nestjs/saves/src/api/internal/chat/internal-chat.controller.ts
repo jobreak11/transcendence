@@ -43,7 +43,10 @@ export class InternalChatController {
   }
 
   @Post('dm')
-  dmUser(@Req() req:any, @Query('targetUserId', ParseUUIDPipe) targetUserId:string) {
+  dmUser(
+    @Req() req:any,
+    @Query('targetUserId', ParseUUIDPipe) targetUserId:string
+  ) {
 
     try {
 
@@ -59,7 +62,8 @@ export class InternalChatController {
   }
 
   @Get('message')
-  async getMessagesRoom(@Req() req:any, @Query('chatRoomId') chatRoomId:string) {
+  async getMessagesRoom(
+    @Req() req:any, @Query('chatRoomId', ParseUUIDPipe) chatRoomId:string) {
 
     try {
       if (!chatRoomId)

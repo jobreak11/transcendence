@@ -19,6 +19,9 @@ import { InternalUsersService } from "../../internal/users/internal-users.servic
 import { HttpAllExceptionsFilter } from "../../filters/HttpAllExceptionsFilter.js";
 import { Throttle } from "@nestjs/throttler";
 import { byRoleHttp } from "../../../utility/by-role.helper.js";
+import { ZodQueryValidationPipe } from "../../../pipes/ZodQueryValidationPipe.js";
+import { QueryLimitOffsetDto, zodQueryLimitOffsetSchema } from "../../../zod-schemas/zod-query-limit-offset.schema.js";
+import { QueryAnyDto, zodQueryAnySchema } from "../../../zod-schemas/zod-query-any.schema.js";
 
 @ApiTags('Users API')
 @UseGuards(
@@ -51,8 +54,6 @@ export class PublicUsersUserController {
         summary: 'Get all users', 
         description: 'Retrieve information of all users with optional pagination. Rate limits: IP (100/min), Role-based (ADMIN: 50, DEVELOPER: 30, EDITOR: 15, USER: 8 per min).' 
     })
-    @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Number of users to return (0 - 1000)', example: 20 })
-    @ApiQuery({ name: 'offset', required: false, type: Number, description: 'Number of users to skip (>= 0)', example: 0 })
     @ApiOkResponse({ description: 'Successfully retrieved list of users' })
     @ApiBadRequestResponse({ description: 'Invalid limit and offset value (limit must be 0-1000, offset >= 0)' })
     @Throttle({
@@ -68,24 +69,16 @@ export class PublicUsersUserController {
     @Get()
     endpoint1(
         @Req() req: any,
-        @Query('limit', new ParseIntPipe({optional: true})) limit?: number,
-        @Query('offset', new ParseIntPipe({optional: true})) offset?: number
+        @Query(new ZodQueryValidationPipe(zodQueryLimitOffsetSchema)) query: QueryLimitOffsetDto
     ) {
 
-        if ((limit && (limit < 0 || limit > 1000)) || (offset && offset < 0)) {
-            throw new BadRequestException("invalid limit and offset value");
-        }
-
-        return this.publicUsersService.getAllUsers(limit, offset);
+        return this.publicUsersService.getAllUsers(query.limit, query.offset);
     }
 
     @ApiOperation({ 
         summary: 'Find a user by ID, email, or tag ID', 
         description: 'Find a specific user. Exactly ONE query parameter (userId, email, or tagId) must be provided. Rate limits: IP (200/min), Role-based (ADMIN: 100, DEVELOPER: 70, EDITOR: 50, USER: 30 per min).' 
     })
-    @ApiQuery({ name: 'userId', required: false, type: String, format: 'uuid', description: 'UUID of the user (provide only 1 of userId, email, or tagId)' })
-    @ApiQuery({ name: 'email', required: false, type: String, description: 'Email address of the user (provide only 1 of userId, email, or tagId)' })
-    @ApiQuery({ name: 'tagId', required: false, type: String, description: 'Tag ID of the user (provide only 1 of userId, email, or tagId)' })
     @ApiOkResponse({ description: 'Successfully found user information' })
     @ApiBadRequestResponse({ description: 'Must provide 1 query param only, or invalid UUID format for userId' })
     @ApiInternalServerErrorResponse({ description: 'Internal server error' })
@@ -102,42 +95,22 @@ export class PublicUsersUserController {
     @Get('find')
     endpoint2(
         @Req() req: any,
-        @Query('userId', new ParseUUIDPipe({optional: true})) userId?: string,
-        @Query('email') email?: string,
-        @Query('tagId') tagId?: string,
-
+        @Query(new ZodQueryValidationPipe(zodQueryAnySchema)) query: QueryAnyDto
     ) {
 
-        let existCount: number = 0;
-
-        if (userId) {
-            existCount += 1;
+        if (query.userId) {
+            return this.publicUsersService.findById(query.userId);
         }
-        if (email) {
-            existCount += 1;
-        }
-        if (tagId) {
-            existCount += 1;
+        else if (query.email) {
+            return this.publicUsersService.findByEmail(query.email);
         }
 
-        if (existCount !== 1) {
-            throw new BadRequestException('must provide 1 query param only');
+        else if (query.tagId) {
+            return this.publicUsersService.findByTagId(query.tagId);
         }
-
-        if (userId) {
-            return this.publicUsersService.findById(userId);
-
-
+        else {
+            return this.publicUsersService.findById(req.user.id);
         }
-        else if (email) {
-            return this.publicUsersService.findByEmail(email);
-        }
-
-        else if (tagId) {
-            return this.publicUsersService.findByTagId(tagId);
-        }
-
-        throw new InternalServerErrorException("logic error, none should be here")
     }
 
 

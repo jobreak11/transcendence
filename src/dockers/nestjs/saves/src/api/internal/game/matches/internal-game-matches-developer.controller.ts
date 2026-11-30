@@ -9,6 +9,8 @@ import { HttpAllExceptionsFilter } from "../../../filters/HttpAllExceptionsFilte
 import { Roles } from "../../../../modules/auth/decorators/roles.decorators.js";
 import { Role } from "../../../../modules/auth/enums/role.enum.js";
 import { InternalGameMatchesService } from "./internal-game-matches.service.js";
+import { ZodQueryValidationPipe } from "../../../../pipes/ZodQueryValidationPipe.js";
+import { QueryLimitOffsetDto, zodQueryInt, zodQueryLimitOffsetSchema } from "../../../../zod-schemas/zod-query-limit-offset.schema.js";
 
 @ApiTags("Game Matches")
 @Controller('game/matches/dev')
@@ -28,15 +30,9 @@ export class InternalGameMatchesDeveloperController {
 	@Get()
 	async allMatches(
 		@Req() req: any,
-		@Query('limit', new ParseIntPipe({optional: true})) limit?: number,
-		@Query('offset', new ParseIntPipe({optional: true})) offset?: number
+		@Query(new ZodQueryValidationPipe(zodQueryLimitOffsetSchema)) query: QueryLimitOffsetDto
 	) {
 
-		if ((limit && (limit < 0 || limit > 1000)) || (offset && offset < 0)) {
-			throw new BadRequestException("invalid request params");
-		}
-
-		return this.internalGameMatchesService.getAllMatches(limit, offset);
+		return this.internalGameMatchesService.getAllMatches(query.limit, query.offset);
 	}
-
 }

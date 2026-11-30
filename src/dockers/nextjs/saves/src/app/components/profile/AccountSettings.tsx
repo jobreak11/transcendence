@@ -24,6 +24,7 @@ import {
 } from "../../../lib/profile-api";
 
 import { useLanguage } from "../language/LanguageProvider";
+import { useRouter } from "next/navigation";
 
 type AccountSettingsProps = {
   profile: UserProfileResponse;
@@ -70,26 +71,20 @@ export default function AccountSettings({
   profile,
   onSaved,
 }: AccountSettingsProps) {
+  const router = useRouter();
 
-  const { dictionary } = 
-    useLanguage();
+  const { dictionary } = useLanguage();
 
-  const [draft, setDraft] =
-    useState<ProfileDraft>(() =>
-      createDraft(profile),
-    );
+  const [draft, setDraft] = useState<ProfileDraft>(() =>
+    createDraft(profile),
+  );
 
-  const [message, setMessage] =
-    useState("");
+  const [message, setMessage] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
 
-  const [isSaving, setIsSaving] =
-    useState(false);
-
-  const [isUploading, setIsUploading] =
-    useState(false);
-
-  const isBusy =
-    isSaving || isUploading;
+  const isBusy = isSaving || isUploading;
 
   /*
    * When ProfilePage receives new information from
@@ -99,125 +94,109 @@ export default function AccountSettings({
     setDraft(createDraft(profile));
   }, [profile]);
 
-  const handleSubmit: FormSubmitHandler =
-    async (event) => {
-      event.preventDefault();
+  /*
+   * Check whether the current user has admin privileges.
+   * /api/auth/admin/check returns an empty body with a 2xx status on success,
+   * or a failed status (e.g., 401/403) if validation fails.
+   */
+  useEffect(() => {
+    const controller = new AbortController();
 
-      if (isBusy) {
-        return;
-      }
-
-      const displayName =
-        draft.displayName.trim();
-
-      const signature =
-        draft.signature.trim();
-
-      if (displayName.length > 100) {
-        setMessage(
-          "Display name cannot exceed 100 characters.",
-        );
-
-        return;
-      }
-
-      if (signature.length > 100) {
-        setMessage(
-          "Signature cannot exceed 100 characters.",
-        );
-
-        return;
-      }
-
-      /*
-       * Compare the draft with the original profile.
-       * Only send properties that actually changed.
-       */
-      const originalDraft =
-        createDraft(profile);
-
-      const requestBody:
-        UserProfileUpdateFields = {};
-
-      if (
-        displayName !==
-        originalDraft.displayName.trim()
-      ) {
-        requestBody.displayName =
-          displayName || null;
-      }
-
-      if (
-        draft.pronoun !==
-        originalDraft.pronoun
-      ) {
-        requestBody.pronoun =
-          draft.pronoun || null;
-      }
-
-      if (
-        draft.cardTheme !==
-        originalDraft.cardTheme
-      ) {
-        requestBody.cardTheme =
-          draft.cardTheme;
-      }
-
-      if (
-        signature !==
-        originalDraft.signature.trim()
-      ) {
-        requestBody.signature =
-          signature || null;
-      }
-
-      if (
-        Object.keys(requestBody).length === 0
-      ) {
-        setMessage("No changes to save.");
-        return;
-      }
-
-      setIsSaving(true);
-      setMessage("");
-
+    async function checkAdminStatus() {
       try {
-        
-        if (
-          process.env.NODE_ENV ===
-          "development"
-        ) {
-          console.log(
-            "Profile update request:",
-            requestBody,
-          );
-        }
+        const response = await fetch("/api/auth/admin/check", {
+          method: "GET",
+          credentials: "include",
+          signal: controller.signal,
+        });
 
-        const updatedProfile =
-          await updateMyProfile(
-            requestBody,
-          );
-
-        onSaved(updatedProfile);
-
-        setMessage(
-          "Changes saved successfully.",
-        );
+        setIsAdmin(response.ok);
       } catch (error) {
-        console.error(
-          "Profile update failed:",
-          error,
-        );
-
-        setMessage(
-          error instanceof Error
-            ? error.message
-            : "Unable to save changes.",
-        );
-      } finally {
-        setIsSaving(false);
+        if ((error as Error).name !== "AbortError") {
+          setIsAdmin(false);
+        }
       }
+    }
+
+    checkAdminStatus();
+
+    return () => {
+      controller.abort();
     };
+  }, []);
+
+  const handleSubmit: FormSubmitHandler = async (event) => {
+    event.preventDefault();
+
+    if (isBusy) {
+      return;
+    }
+
+    const displayName = draft.displayName.trim();
+    const signature = draft.signature.trim();
+
+    if (displayName.length > 100) {
+      setMessage("Display name cannot exceed 100 characters.");
+      return;
+    }
+
+    if (signature.length > 100) {
+      setMessage("Signature cannot exceed 100 characters.");
+      return;
+    }
+
+    /*
+     * Compare the draft with the original profile.
+     * Only send properties that actually changed.
+     */
+    const originalDraft = createDraft(profile);
+    const requestBody: UserProfileUpdateFields = {};
+
+    if (displayName !== originalDraft.displayName.trim()) {
+      requestBody.displayName = displayName || null;
+    }
+
+    if (draft.pronoun !== originalDraft.pronoun) {
+      requestBody.pronoun = draft.pronoun || null;
+    }
+
+    if (draft.cardTheme !== originalDraft.cardTheme) {
+      requestBody.cardTheme = draft.cardTheme;
+    }
+
+    if (signature !== originalDraft.signature.trim()) {
+      requestBody.signature = signature || null;
+    }
+
+    if (Object.keys(requestBody).length === 0) {
+      setMessage("No changes to save.");
+      return;
+    }
+
+    setIsSaving(true);
+    setMessage("");
+
+    try {
+      if (process.env.NODE_ENV === "development") {
+        console.log("Profile update request:", requestBody);
+      }
+
+      const updatedProfile = await updateMyProfile(requestBody);
+
+      onSaved(updatedProfile);
+      setMessage("Changes saved successfully.");
+    } catch (error) {
+      console.error("Profile update failed:", error);
+
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : "Unable to save changes.",
+      );
+    } finally {
+      setIsSaving(false);
+    }
+  };
 
   async function handleImageChange(
     event: ChangeEvent<HTMLInputElement>,
@@ -229,30 +208,18 @@ export default function AccountSettings({
       return;
     }
 
-    const acceptedImageTypes = [
-      "image/png",
-      "image/jpeg",
-    ];
+    const acceptedImageTypes = ["image/png", "image/jpeg"];
 
-    if (
-      !acceptedImageTypes.includes(file.type)
-    ) {
-      setMessage(
-        "Please select a PNG, JPEG or JPG image.",
-      );
-
+    if (!acceptedImageTypes.includes(file.type)) {
+      setMessage("Please select a PNG, JPEG or JPG image.");
       input.value = "";
       return;
     }
 
-    const maximumFileSize =
-      5 * 1024 * 1024;
+    const maximumFileSize = 5 * 1024 * 1024;
 
     if (file.size > maximumFileSize) {
-      setMessage(
-        "Profile picture must be smaller than 5 MB.",
-      );
-
+      setMessage("Profile picture must be smaller than 5 MB.");
       input.value = "";
       return;
     }
@@ -261,19 +228,12 @@ export default function AccountSettings({
     setMessage("");
 
     try {
-      const updatedProfile =
-        await uploadProfilePicture(file);
+      const updatedProfile = await uploadProfilePicture(file);
 
       onSaved(updatedProfile);
-
-      setMessage(
-        "Profile picture updated successfully.",
-      );
+      setMessage("Profile picture updated successfully.");
     } catch (error) {
-      console.error(
-        "Profile picture upload failed:",
-        error,
-      );
+      console.error("Profile picture upload failed:", error);
 
       setMessage(
         error instanceof Error
@@ -282,7 +242,6 @@ export default function AccountSettings({
       );
     } finally {
       setIsUploading(false);
-
       input.value = "";
     }
   }
@@ -296,9 +255,7 @@ export default function AccountSettings({
         <div className="profile-image-editor">
           <ProfileImage
             className="large-profile-image"
-            imageUrl={
-              profile.user_profile?.avatarUrl
-            }
+            imageUrl={profile.user_profile?.avatarUrl}
           />
 
           <label
@@ -344,10 +301,8 @@ export default function AccountSettings({
                 onChange={(event) => {
                   setDraft((current) => ({
                     ...current,
-                    displayName:
-                      event.target.value,
+                    displayName: event.target.value,
                   }));
-
                   setMessage("");
                 }}
               />
@@ -361,36 +316,25 @@ export default function AccountSettings({
                 onChange={(event) => {
                   setDraft((current) => ({
                     ...current,
-                    pronoun:
-                      event.target.value as
-                        | PronounType
-                        | "",
+                    pronoun: event.target.value as
+                      | PronounType
+                      | "",
                   }));
-
                   setMessage("");
                 }}
               >
-                <option value="">
-                  Select pronoun
-                </option>
-
-                {PRONOUN_OPTIONS.map(
-                  (pronoun) => (
-                    <option
-                      key={pronoun}
-                      value={pronoun}
-                    >
-                      {pronoun}
-                    </option>
-                  ),
-                )}
+                <option value="">Select pronoun</option>
+                {PRONOUN_OPTIONS.map((pronoun) => (
+                  <option key={pronoun} value={pronoun}>
+                    {pronoun}
+                  </option>
+                ))}
               </select>
             </label>
 
             <div>
               {dictionary.profile.title}:{" "}
-              {profile.titleName ??
-                "No active title"}
+              {profile.titleName ?? "No active title"}
             </div>
 
             <label>
@@ -404,16 +348,11 @@ export default function AccountSettings({
                     cardTheme:
                       event.target.value as PokerCardTheme,
                   }));
-
                   setMessage("");
                 }}
               >
-                <option value="standard">
-                  Standard
-                </option>
-                <option value="Nasturzia">
-                  Nasturzia
-                </option>
+                <option value="standard">Standard</option>
+                <option value="Nasturzia">Nasturzia</option>
               </select>
             </label>
 
@@ -423,9 +362,7 @@ export default function AccountSettings({
           </div>
 
           <br />
-
           <hr />
-
           <br />
 
           <label className="signature-field">
@@ -438,10 +375,8 @@ export default function AccountSettings({
               onChange={(event) => {
                 setDraft((current) => ({
                   ...current,
-                  signature:
-                    event.target.value,
+                  signature: event.target.value,
                 }));
-
                 setMessage("");
               }}
             />
@@ -465,14 +400,39 @@ export default function AccountSettings({
               className="red-button"
               disabled={isBusy}
             >
-              {isSaving
-                ? "Saving..."
-                : "Save"}
+              {isSaving ? "Saving..." : "Save"}
             </button>
           </div>
+
+          {/* API Management navigation button below everything */}
+          <div className="save-row">
+            <span />
+            <button
+              type="button"
+              className="red-button"
+              disabled={isBusy}
+              onClick={() => router.push("/api_management")}
+            >
+              API Management
+            </button>
+          </div>
+
+          {/* System Admin navigation button (visible only to admins) */}
+          {isAdmin && (
+            <div className="save-row">
+              <span />
+              <button
+                type="button"
+                className="red-button"
+                disabled={isBusy}
+                onClick={() => router.push("/admin")}
+              >
+                System Admin
+              </button>
+            </div>
+          )}
         </div>
       </form>
     </section>
   );
 }
-

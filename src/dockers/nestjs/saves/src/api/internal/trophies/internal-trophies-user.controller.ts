@@ -6,6 +6,9 @@ import { JwtAuthGuard } from "../../../modules/auth/guards/jwt-auth/jwt-auth.gua
 import { UserThrottlerGuard } from "../../../modules/auth/guards/user-throttler/user-throttler.guard.js";
 import { InternalTrophiesService } from "./internal-trophies.service.js";
 import { GetTrophyDto } from "./dtos/get-trophy.dto.js";
+import { ZodQueryValidationPipe } from "../../../pipes/ZodQueryValidationPipe.js";
+import { zodQueryAnySchema } from "../../../zod-schemas/zod-query-any.schema.js";
+import { QueryAllUserTrophiesDto, zodQueryAllUserTrophiesSchema } from "./dtos/query-all-user-trophies.dto.js";
 
 @ApiTags('Trophies')
 @Controller('trophies')
@@ -27,21 +30,14 @@ export class InternalTrophiesUserController {
     allUserThrophies(
         @Req() req:any,
 
-        @Query('limit', new ParseIntPipe({optional: true})) limit?: number,
-        @Query('offset', new ParseIntPipe({optional: true})) offset?: number,
-        // if not provided will be the requester user
-        @Query('userId', new ParseUUIDPipe({optional: true})) userId? :string
+        @Query(new ZodQueryValidationPipe(zodQueryAllUserTrophiesSchema)) query: QueryAllUserTrophiesDto
     ) {
 
-        if ((limit && (limit < 0 || limit > 1000)) || (offset && offset < 0)) {
-            throw new BadRequestException("invalid limit and offset");
-        }
-
-        if (userId) {
-            return this.internalTrophiesService.getUserTrophies(userId, limit, offset);
+        if (query.userId) {
+            return this.internalTrophiesService.getUserTrophies(query.userId, query.limit, query.offset);
         }
         else {
-            return this.internalTrophiesService.getUserTrophies(req.user.id, limit, offset);
+            return this.internalTrophiesService.getUserTrophies(req.user.id, query.limit, query.offset);
         }
     }
 

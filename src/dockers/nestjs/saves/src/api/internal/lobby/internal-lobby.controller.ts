@@ -23,6 +23,8 @@ import { LobbyDto } from "../../../modules/lobby/redis/dtos/lobby.dto.js";
 import { LobbyDetails } from "../../../modules/lobby/redis/schemas/lobby-details.redis.schema.js";
 import { IpThrottlerGuard } from "../../../modules/auth/guards/ip-throttler/ip-throttler.guard.js";
 import { UserThrottlerGuard } from "../../../modules/auth/guards/user-throttler/user-throttler.guard.js";
+import { ZodQueryValidationPipe } from "../../../pipes/ZodQueryValidationPipe.js";
+import { QueryLobbyPinIdDto, zodQueryLobbyPinIdSchema } from "./dto/query-lobbyPinId.dto.js";
 
 @ApiBearerAuth()
 @UseGuards(IpThrottlerGuard, JwtAuthGuard, InternalLobbyGuard, UserThrottlerGuard)
@@ -126,10 +128,10 @@ export class InternalLobbyController {
   @Post('swap-role')
   async swapLobbyMemberRole(
     @Req() req: any,
-    @Query('lobbyPinId') lobbyPinId: string,
+    @Query(new ZodQueryValidationPipe(zodQueryLobbyPinIdSchema)) query: QueryLobbyPinIdDto
   ) {
     try {
-      return await this.lobbyService.swapLobbyMemberRole(req.user.id, lobbyPinId);
+      return await this.lobbyService.swapLobbyMemberRole(req.user.id, query.lobbyPinId);
     } catch (error: any) {
       throw httpControllerCatch(error);
     }
@@ -193,15 +195,15 @@ export class InternalLobbyController {
   @Get('members')
   async getLobbyMembers(
     @Req() req: any,
-    @Query('lobbyPinId') lobbyPinId: string
+    @Query(new ZodQueryValidationPipe(zodQueryLobbyPinIdSchema)) query: QueryLobbyPinIdDto
   ): Promise<GetLobbyMemberListPublicDto> {
-    const isMember = await this.userRedisService.isUserInLobby(req.user.id, lobbyPinId);
+    const isMember = await this.userRedisService.isUserInLobby(req.user.id, query.lobbyPinId);
     if (!isMember) {
       throw new ForbiddenException("must join the lobby to view its members");
     }
 
     const { playerList, spectatorList, readyPlayerList } =
-      await this.lobbyService.getLobbyMemberList(lobbyPinId);
+      await this.lobbyService.getLobbyMemberList(query.lobbyPinId);
 
     const getDisplayNames = async (userIds: string[]) =>
       Promise.all(userIds.map(async (userId) => {
@@ -220,13 +222,10 @@ export class InternalLobbyController {
     summary: "update the setting of the lobby room",
     description: "user must be the host of the room"
   })
-  @ApiBody({
-    type: LobbyUpdateDto
-  })
   @Patch('update')
   updateGameSettings(
     @Req() req:any,
-    @Body(new ZodValidationPipe(lobbyUpdateSchema)) body: z.infer<typeof lobbyUpdateSchema>
+    @Body(new ZodValidationPipe(lobbyUpdateSchema)) body: LobbyUpdateDto
   ) {
     try {
       return this.lobbyService.update(req.user.id, body);
@@ -245,10 +244,10 @@ export class InternalLobbyController {
   @Post('startgame')
   startGame(
     @Req() req: any,
-    @Query('lobbyPinId') lobbyPinId: string
+    @Query(new ZodQueryValidationPipe(zodQueryLobbyPinIdSchema)) query: QueryLobbyPinIdDto
   ) {
     try {
-      return this.lobbyService.startgame(req.user.id, lobbyPinId)
+      return this.lobbyService.startgame(req.user.id, query.lobbyPinId)
     } catch (error: any) {
       throw httpControllerCatch(error);
     }
@@ -257,12 +256,12 @@ export class InternalLobbyController {
   @Get()
   async oneLobby(
     @Req() req: any,
-    @Query('lobbyPinId') lobbyPinId: string
+    @Query(new ZodQueryValidationPipe(zodQueryLobbyPinIdSchema)) query: QueryLobbyPinIdDto,
   ): Promise<GetLobbyPublicDto> {
 
-    this.logger.debug(`req user Id: ${req.user.id} lobbyPinid: ${lobbyPinId}`);
+    this.logger.debug(`req user Id: ${req.user.id} lobbyPinid: ${query.lobbyPinId}`);
 
-    const lobbyData = await this.lobbyService.getLobbyDto(lobbyPinId);
+    const lobbyData = await this.lobbyService.getLobbyDto(query.lobbyPinId);
 
     this.logger.debug(`lobby fetch data passed`);
 

@@ -17,6 +17,8 @@ import { InternalUsersService } from "./internal-users.service.js";
 import { IpThrottlerGuard } from "../../../modules/auth/guards/ip-throttler/ip-throttler.guard.js";
 import { UserThrottlerGuard } from "../../../modules/auth/guards/user-throttler/user-throttler.guard.js";
 import { HttpAllExceptionsFilter } from "../../filters/HttpAllExceptionsFilter.js";
+import { ZodQueryValidationPipe } from "../../../pipes/ZodQueryValidationPipe.js";
+import { QueryLimitOffsetDto, zodQueryLimitOffsetSchema } from "../../../zod-schemas/zod-query-limit-offset.schema.js";
 
 
 @ApiTags("Users")
@@ -165,13 +167,9 @@ export class InternalUsersDeveloperController {
   @UseGuards(RolesGuard)
   getBatchUsers(
     @Req() req: any,
-    @Query('limit', ParseIntPipe) limit: number,
-    @Query('offset', ParseIntPipe) offset: number,
+    @Query(new ZodQueryValidationPipe(zodQueryLimitOffsetSchema)) query: QueryLimitOffsetDto
   ): Promise<UserAndProfileDto[]> {
-    if (limit < 1 || offset < 0 || limit > USER_SERVICE_PAGE_LIMIT_MAX) {
-      throw new BadRequestException("invalid query values");
-    }
-    return this.userService.getUsers(limit, offset)
+    return this.userService.getUsers(query.limit, query.offset)
   }
 
   // count overall user

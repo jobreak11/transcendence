@@ -18,6 +18,8 @@ import { TrophiesUpdateDto, trophiesUpdateSchema } from "../../../modules/trophi
 import { NewUserTrophyDto } from "./dtos/new-user-trophy.dto.js";
 import { TrophyDto } from "../../../infrastructure/drizzle/schema/throphies/trophies.dto.js";
 import { optional } from "zod";
+import { ZodQueryValidationPipe } from "../../../pipes/ZodQueryValidationPipe.js";
+import { QueryLimitOffsetDto, zodQueryLimitOffsetSchema } from "../../../zod-schemas/zod-query-limit-offset.schema.js";
 
 @ApiTags('Trophies')
 @Controller('trophies/dev')
@@ -39,15 +41,10 @@ export class InternalTrophiesDeveloperController {
     @Get('all')
     allTrophies(
         @Req() req: any,
-        @Query('limit', new ParseIntPipe({optional: true})) limit?: number,
-        @Query('offset', new ParseIntPipe({optional: true})) offset?: number
+        @Query(new ZodQueryValidationPipe(zodQueryLimitOffsetSchema)) query: QueryLimitOffsetDto
     ): Promise<TrophyDto[]> {
 
-        if ((limit && (limit < 0 || limit > 1000)) || (offset && offset < 0)) {
-            throw new BadRequestException("invalid limit and offset range");
-        }
-
-        return this.internalTrophiesService.getAllTrophies(limit, offset);
+        return this.internalTrophiesService.getAllTrophies(query.limit, query.offset);
     }
 
     @HttpCode(HttpStatus.CREATED)

@@ -10,6 +10,9 @@ import { HttpAllExceptionsFilter } from "../../filters/HttpAllExceptionsFilter.j
 import { IpThrottlerGuard } from "../../../modules/auth/guards/ip-throttler/ip-throttler.guard.js";
 import { JwtAuthGuard } from "../../../modules/auth/guards/jwt-auth/jwt-auth.guard.js";
 import { UserThrottlerGuard } from "../../../modules/auth/guards/user-throttler/user-throttler.guard.js";
+import { ZodQueryValidationPipe } from "../../../pipes/ZodQueryValidationPipe.js";
+import { zodQueryAnySchema } from "../../../zod-schemas/zod-query-any.schema.js";
+import { QueryTitleFindDto, zodQueryTitleFindSchema } from "./dto/query-title-find.dto.js";
 
 @Controller('title')
 @UseFilters(HttpAllExceptionsFilter)
@@ -77,20 +80,14 @@ export class InternalTitlesController {
   @Get('find')
   findTitle(
     @Req() req: any,
-    @Query('titleId', ParseUUIDPipe) titleId?: string,
-    @Query('titleName') titleName?: string,
+    @Query(new ZodQueryValidationPipe(zodQueryTitleFindSchema)) query: QueryTitleFindDto
   ) {
 
-    if (titleId && titleName) {
-      // both title id and title name can't be at the same time
-
-      throw new ForbiddenException("Query can't have titleId and titleName at the same time");
+    if (query.titleId) {
+      return this.titleService.findOne(query.titleId);
     }
-    else if (titleId) {
-      return this.titleService.findOne(titleId);
-    }
-    else  {
-      return this.titleService.findByName(titleName as string);
+    else if (query.titleName) {
+      return this.titleService.findByName(query.titleName);
     }
 
   }

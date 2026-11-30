@@ -141,7 +141,7 @@ export default function AdminLayout({
             </div>
           </div>
 
-          {/* Right Status & Sign Out */}
+          {/* Right Status, Back to Profile & Sign Out */}
           <div className="flex items-center gap-3 shrink-0">
             <div className="hidden sm:flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900 border border-slate-800 text-xs">
               <span
@@ -161,6 +161,14 @@ export default function AdminLayout({
                   : "Unverified Session"}
               </span>
             </div>
+
+            <Link
+              href="/profile"
+              className="px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-900 hover:bg-indigo-500/10 text-slate-300 hover:text-indigo-400 border border-slate-800 hover:border-indigo-500/30 transition flex items-center gap-1.5"
+            >
+              <span>←</span>
+              <span>Profile</span>
+            </Link>
 
             <button
               onClick={handleSignOut}

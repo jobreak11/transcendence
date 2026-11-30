@@ -5,6 +5,8 @@ import { UserThrottlerGuard } from "../../../../modules/auth/guards/user-throttl
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { HttpAllExceptionsFilter } from "../../../filters/HttpAllExceptionsFilter.js";
 import { InternalGameMatchesService } from "./internal-game-matches.service.js";
+import { ZodQueryValidationPipe } from "../../../../pipes/ZodQueryValidationPipe.js";
+import { QueryGetMatchesDto, zodQueryGetMatchSchema } from "./dtos/query-get-matches.dto.js";
 
 @ApiBearerAuth()
 @ApiTags("Game Matches")
@@ -26,20 +28,14 @@ export class InternalGameMatchesUserController {
     @Get()
     getMatches(
         @Req() req: any,
-        @Query('limit', new ParseIntPipe({optional: true})) limit?: number,
-        @Query('offset', new ParseIntPipe({optional: true})) offset?: number,
-        @Query('userId', new ParseUUIDPipe({optional: true})) userId?: string,
+        @Query(new ZodQueryValidationPipe(zodQueryGetMatchSchema)) query: QueryGetMatchesDto,
     ) {
 
-        if ((limit && (limit < 0 || limit > 1000)) || (offset && offset < 0)) {
-            throw new BadRequestException("too much data to retrieve for one request");
-        }
-
-        if (userId) {
-            return this.internalGameMatchesService.getMatches(userId, limit, offset);
+        if (query.userId) {
+            return this.internalGameMatchesService.getMatches(query.userId, query.limit, query.offset);
         }
         else {
-            return this.internalGameMatchesService.getMatches(req.user.id, limit, offset);
+            return this.internalGameMatchesService.getMatches(req.user.id, query.limit, query.offset);
         }
     }
 

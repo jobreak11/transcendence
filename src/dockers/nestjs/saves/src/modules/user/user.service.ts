@@ -36,6 +36,10 @@ export class UserService {
   )
   {}
 
+  isUserOnline(userId: string) {
+    return this.usersRedisService.isUserOnline(userId);
+  }
+
   async setRole(userId: string, newRole: Role) {
     // // check if user exist it will throw if not exist
     // const user = await this.findOne(userId);

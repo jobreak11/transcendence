@@ -9,6 +9,8 @@ import { FriendService } from "../../../modules/friend/friend.service.js";
 import { FriendshipStatus } from "../../../infrastructure/drizzle/schema/friendships.schema.js";
 import { IpThrottlerGuard } from "../../../modules/auth/guards/ip-throttler/ip-throttler.guard.js";
 import { UserService } from "../../../modules/user/user.service.js";
+import { QueryFriendDto, zodFriendQuerySchema } from "./dto/zod-friend-query.dto.js";
+import { ZodQueryValidationPipe } from "../../../pipes/ZodQueryValidationPipe.js";
 
 
 @ApiTags('friendships')
@@ -40,23 +42,17 @@ export class InternalFriendsController {
   @Post('request')
   async makeFriendRequest(
     @Req() req: any,
-    @Query('targetUserId', new ParseUUIDPipe({optional: true})) targetUserId?: string,
-    @Query('targetTagId') targetTagId?: string
+    @Query(new ZodQueryValidationPipe(zodFriendQuerySchema)) query: QueryFriendDto
   ) {
 
-    if ((targetTagId && targetUserId) || (!targetTagId && !targetUserId)) {
-      throw new BadRequestException("invalid query param");
-    }
+    if (query.targetTagId) {
 
-    
-    if (targetTagId) {
-
-      const found = await this.userService.findByTagId(targetTagId);
+      const found = await this.userService.findByTagId(query.targetTagId);
 
       return this.friendService.makeFriendRequest(req.user.id, found.id);
     }
-    else if (targetUserId) {
-      return this.friendService.makeFriendRequest(req.user.id, targetUserId);
+    else if (query.targetUserId) {
+      return this.friendService.makeFriendRequest(req.user.id, query.targetUserId);
     }
   }
 
@@ -64,24 +60,19 @@ export class InternalFriendsController {
   @Patch('accept')
   async acceptFriendRequest(
     @Req() req: any,
-    @Query('targetUserId', new ParseUUIDPipe({optional: true})) targetUserId?: string,
-    @Query('targetTagId') targetTagId?: string
+    @Query(new ZodQueryValidationPipe(zodFriendQuerySchema)) query: QueryFriendDto
   ) {
 
-    if ((targetTagId && targetUserId) || (!targetTagId && !targetUserId)) {
-      throw new BadRequestException("invalid query param");
-    }
-
-    if (targetUserId) {
+    if (query.targetUserId) {
       return this.friendService.setFriendshipStatus(
         req.user.id,
-        targetUserId,
+        query.targetUserId,
         FriendshipStatus.ACCEPTED,
       );
     }
-    else if (targetTagId) {
+    else if (query.targetTagId) {
 
-      const found = await this.userService.findByTagId(targetTagId);
+      const found = await this.userService.findByTagId(query.targetTagId);
 
       return this.friendService.setFriendshipStatus(
         req.user.id,
@@ -97,24 +88,19 @@ export class InternalFriendsController {
   @Patch('reject')
   async rejectFriendRequest(
     @Req() req: any,
-    @Query('targetUserId', new ParseUUIDPipe({optional: true})) targetUserId?: string,
-    @Query('targetTagId') targetTagId?: string
+    @Query(new ZodQueryValidationPipe(zodFriendQuerySchema)) query: QueryFriendDto
   ) {
 
-    if ((targetTagId && targetUserId) || (!targetTagId && !targetUserId)) {
-      throw new BadRequestException("invalid query param");
-    }
-
-    if (targetUserId) {
+    if (query.targetUserId) {
       return this.friendService.setFriendshipStatus(
         req.user.id,
-        targetUserId,
+        query.targetUserId,
         FriendshipStatus.DECLINED,
       );
     }
-    else if (targetTagId) {
+    else if (query.targetTagId) {
 
-      const found = await this.userService.findByTagId(targetTagId);
+      const found = await this.userService.findByTagId(query.targetTagId);
 
       return this.friendService.setFriendshipStatus(
         req.user.id,
@@ -130,23 +116,18 @@ export class InternalFriendsController {
   @HttpCode(HttpStatus.OK)
   async blockUser(
     @Req() req: any,
-    @Query('targetUserId', new ParseUUIDPipe({optional: true})) targetUserId?: string,
-    @Query('targetTagId') targetTagId?: string
+    @Query(new ZodQueryValidationPipe(zodFriendQuerySchema)) query: QueryFriendDto
   ) {
 
-    if ((targetTagId && targetUserId) || (!targetTagId && !targetUserId)) {
-      throw new BadRequestException("invalid query param");
-    }
-
-    if (targetUserId) {
+    if (query.targetUserId) {
       return this.friendService.setFriendshipStatus(
         req.user.id,
-        targetUserId,
+        query.targetUserId,
         FriendshipStatus.BLOCKED,
       );
     }
-    else if (targetTagId) {
-      const found = await this.userService.findByTagId(targetTagId);
+    else if (query.targetTagId) {
+      const found = await this.userService.findByTagId(query.targetTagId);
 
       return this.friendService.setFriendshipStatus(
         req.user.id,
