@@ -379,55 +379,38 @@ function GamePageContent() {
 
   const routeToMatchHistory = useCallback((state: PublicGameState) => {
     if (
-      hasRoutedToHistoryRef.current
-      || !state.matchComplete
-      || !state.playerPlaces
-      || state.totalHandsPlayed === undefined
-      || !state.matchStartedAt
-      || !state.matchEndedAt
-      || pathname.startsWith("/game/history")
-    ) {
-      const historyPath = state.isRankedMatch
-        ? "/game/history/rank"
-        : "/game/history";
-      window.sessionStorage.setItem(
-        "gameMatchHistory",
-        JSON.stringify({
-          tableSessionId: state.tableSessionId,
-          totalHandsPlayed: state.totalHandsPlayed,
-          matchStartedAt: state.matchStartedAt,
-          matchEndedAt: state.matchEndedAt,
-          isRankedMatch: state.isRankedMatch ?? false,
-          ...(state.gameMatchId ? { gameMatchId: state.gameMatchId } : {}),
-          playerId: userId,
-          playerPlaces: state.playerPlaces,
-          playerStats: state.playerStats ?? {},
-          playerNames: state.playerNames ?? {},
-        }),
-      );
-      router.push(historyPath);
-    }
+    hasRoutedToHistoryRef.current
+    || !state.matchComplete
+    || !state.playerPlaces
+    || state.totalHandsPlayed === undefined
+    || !state.matchStartedAt
+    || !state.matchEndedAt
+    || pathname.startsWith("/game/history")
+  ) {
+    return;
+  }
 
-    hasRoutedToHistoryRef.current = true;
-    const historyPath = state.isRankedMatch
-      ? "/game/history/rank"
-      : "/game/history";
+  hasRoutedToHistoryRef.current = true;
+  const historyPath = state.isRankedMatch
+    ? "/game/history/rank"
+    : "/game/history";
 
-    window.sessionStorage.setItem(
-      "gameMatchHistory",
-      JSON.stringify({
-        tableSessionId: state.tableSessionId,
-        totalHandsPlayed: state.totalHandsPlayed,
-        matchStartedAt: state.matchStartedAt,
-        matchEndedAt: state.matchEndedAt,
-        isRankedMatch: state.isRankedMatch ?? false,
-        playerId: userId,
-        playerPlaces: state.playerPlaces,
-        playerStats: state.playerStats ?? {},
-        playerNames: state.playerNames ?? {},
-      }),
-    );
-    router.replace(historyPath);
+  window.sessionStorage.setItem(
+    "gameMatchHistory",
+    JSON.stringify({
+      tableSessionId: state.tableSessionId,
+      totalHandsPlayed: state.totalHandsPlayed,
+      matchStartedAt: state.matchStartedAt,
+      matchEndedAt: state.matchEndedAt,
+      isRankedMatch: state.isRankedMatch ?? false,
+      ...(state.gameMatchId ? { gameMatchId: state.gameMatchId } : {}),
+      playerId: userId,
+      playerPlaces: state.playerPlaces,
+      playerStats: state.playerStats ?? {},
+      playerNames: state.playerNames ?? {},
+    }),
+  );
+  router.replace(historyPath);
   }, [pathname, router, userId]);
 
   useEffect(() => {
