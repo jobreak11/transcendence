@@ -242,7 +242,7 @@ export class FriendService {
           .returning();
 
         return {
-          sentFriendRequestToUserId: requesterUserId === updated.requesterUserId ? friendships.addresseeUserId : requesterUserId,
+          sentFriendRequestToUserId: updated.addresseeUserId,
           status: updated.status,
           createdAt: updated.createdAt
         };
