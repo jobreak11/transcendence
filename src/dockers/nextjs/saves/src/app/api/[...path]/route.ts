@@ -12,6 +12,7 @@ const allowedPaths = new Set([
   '/user/profile',
   '/user/profile/uploadProfilePic',
   '/user/update',
+  '/user/is-online',
   '/user/dev/setRole',
   '/user/dev/create',
   '/user/dev/delete',
