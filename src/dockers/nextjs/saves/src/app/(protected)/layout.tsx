@@ -1,7 +1,8 @@
 import { cookies } from "next/headers";
 import React from "react";
-import { MainSocketProvider } from "./_context/useMainSocket";
 import { redirect } from "next/navigation";
+import NotificationPopup from "../notificationPopup";
+import { MainSocketProvider } from "./_context/useMainSocket";
 
 export default async function ProtectedLayout({
   children,
@@ -17,10 +18,9 @@ export default async function ProtectedLayout({
   }
 
   return (
-    <main>
-      <MainSocketProvider accessToken={accessToken}>
-        {children}
-      </MainSocketProvider>
-    </main>
+    <MainSocketProvider accessToken={accessToken}>
+      <NotificationPopup />
+      <main>{children}</main>
+    </MainSocketProvider>
   );
 }

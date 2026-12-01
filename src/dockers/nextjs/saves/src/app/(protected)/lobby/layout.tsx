@@ -1,6 +1,5 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { MainSocketProvider } from "../_context/useMainSocket";
 
 export default async function LobbyLayout({
   children,
@@ -12,9 +11,5 @@ export default async function LobbyLayout({
     redirect("/auth/signin?callbackUrl=%2Flobby");
   }
 
-  return (
-    <MainSocketProvider accessToken={accessToken}>
-      {children}
-    </MainSocketProvider>
-  );
+  return children;
 }

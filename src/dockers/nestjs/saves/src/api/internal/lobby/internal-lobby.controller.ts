@@ -1,5 +1,5 @@
-import { Body, Controller, Delete, ForbiddenException, Get, HttpCode, HttpStatus, Logger, Patch, Post, Query, Req, UseFilters, UseGuards } from "@nestjs/common";
-import { ApiBearerAuth, ApiBody, ApiCreatedResponse, ApiOperation, ApiResponse } from "@nestjs/swagger";
+import { Body, Controller, Delete, ForbiddenException, Get, HttpCode, HttpStatus, Logger, ParseUUIDPipe, Patch, Post, Query, Req, UseFilters, UseGuards } from "@nestjs/common";
+import { ApiBearerAuth, ApiBody, ApiCreatedResponse, ApiOperation, ApiQuery, ApiResponse } from "@nestjs/swagger";
 import { JwtAuthGuard } from "../../../modules/auth/guards/jwt-auth/jwt-auth.guard.js";
 import { InternalLobbyGuard } from "./internal-lobby.guard.js";
 import { ThrottlerGuard } from "@nestjs/throttler";
@@ -138,6 +138,30 @@ export class InternalLobbyController {
   }
 
   @ApiOperation({
+    summary: "assign a lobby member as host",
+    description: "Only the current host can assign another lobby member while the lobby is waiting.",
+  })
+  @ApiQuery({ name: "lobbyPinId", required: true, type: String })
+  @ApiQuery({ name: "targetUserId", required: true, type: String, format: "uuid" })
+  @ApiCreatedResponse({ type: () => LobbyDto })
+  @Post("assign-host")
+  async assignLobbyHost(
+    @Req() req: any,
+    @Query(new ZodQueryValidationPipe(zodQueryLobbyPinIdSchema)) query: QueryLobbyPinIdDto,
+    @Query("targetUserId", ParseUUIDPipe) targetUserId: string,
+  ) {
+    try {
+      return await this.lobbyService.assignLobbyHost(
+        req.user.id,
+        targetUserId,
+        query.lobbyPinId,
+      );
+    } catch (error: any) {
+      throw httpControllerCatch(error);
+    }
+  }
+
+  @ApiOperation({
     summary: "get all lobby rooms details",
     description: "get all details of the lobby room"
   })
@@ -205,16 +229,28 @@ export class InternalLobbyController {
     const { playerList, spectatorList, readyPlayerList } =
       await this.lobbyService.getLobbyMemberList(query.lobbyPinId);
 
-    const getDisplayNames = async (userIds: string[]) =>
+    const getMemberProfiles = async (userIds: string[]) =>
       Promise.all(userIds.map(async (userId) => {
         const user = await this.userService.findOne(userId);
-        return user.user_profile?.displayName?.trim() || user.tagId;
+        return {
+          userId,
+          tagId: user.tagId,
+          displayName: user.user_profile?.displayName?.trim() || user.tagId,
+        };
       }));
+    const [playerProfileList, spectatorProfileList, readyPlayerProfiles] =
+      await Promise.all([
+        getMemberProfiles(playerList),
+        getMemberProfiles(spectatorList),
+        getMemberProfiles(readyPlayerList),
+      ]);
 
     return {
-      playerList: await getDisplayNames(playerList),
-      spectatorList: await getDisplayNames(spectatorList),
-      readyPlayerList: await getDisplayNames(readyPlayerList),
+      playerList: playerProfileList.map(({ displayName }) => displayName),
+      spectatorList: spectatorProfileList.map(({ displayName }) => displayName),
+      playerProfileList,
+      spectatorProfileList,
+      readyPlayerList: readyPlayerProfiles.map(({ displayName }) => displayName),
     };
   }
 

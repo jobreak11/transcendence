@@ -104,6 +104,7 @@ const allowedPaths = new Set([
   '/game/lobby/create',
   '/game/lobby/join',
   '/game/lobby/swap-role',
+  '/game/lobby/assign-host',
   '/game/lobby/leave',
   '/game/lobby/allRooms',
   '/game/lobby/my-lobby',

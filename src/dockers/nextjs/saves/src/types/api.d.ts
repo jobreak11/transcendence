@@ -811,6 +811,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/game/lobby/assign-host": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * assign a lobby member as host
+         * @description Only the current host can assign another lobby member while the lobby is waiting.
+         */
+        post: operations["InternalLobbyController_assignLobbyHost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/game/lobby/allRooms": {
         parameters: {
             query?: never;
@@ -2265,8 +2285,20 @@ export interface components {
             playerList: string[];
             /** @description Display names of the lobby spectators */
             spectatorList: string[];
+            /** @description Profile identities for lobby players, in playerList order */
+            playerProfileList: components["schemas"]["LobbyMemberProfilePublicDto"][];
+            /** @description Profile identities for lobby spectators, in spectatorList order */
+            spectatorProfileList: components["schemas"]["LobbyMemberProfilePublicDto"][];
             /** @description Display names of lobby players who are ready */
             readyPlayerList: string[];
+        };
+        LobbyMemberProfilePublicDto: {
+            /** @description User ID of the lobby member */
+            userId: string;
+            /** @description Tag ID used to open the member's public profile */
+            tagId: string;
+            /** @description Display name shown in the lobby */
+            displayName: string;
         };
         baseGeneral: {
             /**
@@ -3946,6 +3978,28 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+        InternalLobbyController_assignLobbyHost: {
+            parameters: {
+                query: {
+                    lobbyPinId: string;
+                    targetUserId: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LobbyDto"];
+                    };
+                };
             };
         };
     };

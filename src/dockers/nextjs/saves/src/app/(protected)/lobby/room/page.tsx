@@ -2,6 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signOut } from "../../../../lib/auth";
 import type { GetLobbyPublicDto } from "../../../../types/dto";
@@ -50,11 +51,26 @@ function isLobbyResponse(value: unknown): value is GetLobbyPublicDto {
     && typeof value.generalSettings.hasPassword === "boolean";
 }
 
+type LobbyMemberProfile = {
+  userId: string;
+  tagId: string;
+  displayName: string;
+};
+
 type LobbyMembers = {
   playerList: string[];
   spectatorList: string[];
   readyPlayerList: string[];
+  playerProfileList: LobbyMemberProfile[];
+  spectatorProfileList: LobbyMemberProfile[];
 };
+
+function isLobbyMemberProfile(value: unknown): value is LobbyMemberProfile {
+  return isRecord(value)
+    && typeof value.userId === "string"
+    && typeof value.tagId === "string"
+    && typeof value.displayName === "string";
+}
 
 function isLobbyMembers(value: unknown): value is LobbyMembers {
   return isRecord(value)
@@ -63,7 +79,11 @@ function isLobbyMembers(value: unknown): value is LobbyMembers {
     && Array.isArray(value.spectatorList)
     && value.spectatorList.every((name) => typeof name === "string")
     && Array.isArray(value.readyPlayerList)
-    && value.readyPlayerList.every((name) => typeof name === "string");
+    && value.readyPlayerList.every((name) => typeof name === "string")
+    && Array.isArray(value.playerProfileList)
+    && value.playerProfileList.every(isLobbyMemberProfile)
+    && Array.isArray(value.spectatorProfileList)
+    && value.spectatorProfileList.every(isLobbyMemberProfile);
 }
 
 function getUserIdFromToken(token?: string): string | null {
@@ -109,10 +129,22 @@ function LobbyPanel({
 function LobbyRoster({
   names,
   readyNames = [],
+  profileList,
+  currentUserId,
+  isHost,
+  isWaiting,
+  isSubmitting,
+  onAssignHost,
   isLoading,
 }: {
   names: string[];
   readyNames?: string[];
+  profileList: LobbyMemberProfile[];
+  currentUserId: string | null;
+  isHost: boolean;
+  isWaiting: boolean;
+  isSubmitting: boolean;
+  onAssignHost: (targetUserId: string) => void;
   isLoading: boolean;
 }) {
   return (
@@ -121,19 +153,88 @@ function LobbyRoster({
         <li className="flex min-h-12 items-center px-2 text-neutral-400">
           Loading members…
         </li>
-      ) : names.length > 0 ? names.map((name, index) => (
-        <li
-          key={`${name}-${index}`}
-          className="flex min-h-12 items-center border-b border-white/10 px-2"
-        >
-          <span
-            className={readyNames.includes(name) ? "font-semibold text-emerald-400" : ""}
-            title={readyNames.includes(name) ? "Ready" : undefined}
+      ) : names.length > 0 ? names.map((name, index) => {
+        const member = profileList[index];
+        return (
+          <li
+            key={`${name}-${index}`}
+            className="flex min-h-12 items-center border-b border-white/10 px-2"
           >
-            {name}
-          </span>
-        </li>
-      )) : (
+            <span
+              className={readyNames.includes(name) ? "font-semibold text-emerald-400" : ""}
+              title={readyNames.includes(name) ? "Ready" : undefined}
+            >
+              {name}
+            </span>
+            {member
+              && currentUserId !== null
+              && member.userId !== currentUserId
+              && member.tagId && (
+                <Link
+                  href={`/profile/${encodeURIComponent(member.tagId)}`}
+                  className="ml-2 inline-flex size-8 items-center justify-center rounded-md text-amber-200 transition hover:bg-white/10 hover:text-amber-100"
+                  aria-label={`View ${member.displayName}'s profile`}
+                  title={`View ${member.displayName}'s profile`}
+                >
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    className="size-5"
+                  >
+                    <circle
+                      cx="12"
+                      cy="8"
+                      r="3.5"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                    />
+                    <path
+                      d="M5.5 20v-1.5a6.5 6.5 0 0 1 13 0V20"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                </Link>
+              )}
+            {isHost
+              && isWaiting
+              && member
+              && currentUserId !== null
+              && member.userId !== currentUserId && (
+                <button
+                  type="button"
+                  className="ml-1 inline-flex size-8 items-center justify-center rounded-md text-amber-200 transition hover:bg-white/10 hover:text-amber-100 disabled:cursor-not-allowed disabled:opacity-50"
+                  aria-label={`Assign host to ${member.displayName}`}
+                  title={`Assign host to ${member.displayName}`}
+                  disabled={isSubmitting}
+                  onClick={() => onAssignHost(member.userId)}
+                >
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    className="size-5"
+                  >
+                    <path
+                      d="m3 7 5 4 4-7 4 7 5-4-2 12H5L3 7Z"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinejoin="round"
+                    />
+                    <path
+                      d="M5 22h14"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                </button>
+              )}
+          </li>
+        );
+      }) : (
         <li className="flex min-h-12 items-center px-2 text-neutral-400">
           No members yet.
         </li>
@@ -469,6 +570,8 @@ function LobbyRoomPageContent() {
     playerList: [],
     spectatorList: [],
     readyPlayerList: [],
+    playerProfileList: [],
+    spectatorProfileList: [],
   });
   const [username, setUsername] = useState("You");
   const [isLoading, setIsLoading] = useState(true);
@@ -762,6 +865,40 @@ function LobbyRoomPageContent() {
     socket.emit(LobbyEvent.ready.to_server.event_name, { lobbyPinId });
   }
 
+  async function handleAssignHost(targetUserId: string) {
+    if (!lobbyPinId || !isHost || !isWaiting || isSubmitting || !isConnected) return;
+
+    setActionError("");
+    setIsSubmitting(true);
+    try {
+      const query = new URLSearchParams({ lobbyPinId, targetUserId });
+      const response = await fetch(
+        `/api/game/lobby/assign-host?${query}`,
+        { method: "POST" },
+      );
+      const body: unknown = await response.json().catch(() => null);
+      if (!response.ok) {
+        const message = isRecord(body) && typeof body.message === "string"
+          ? body.message
+          : `Could not assign lobby host (${response.status}).`;
+        throw new Error(message);
+      }
+
+      await Promise.all([
+        refreshLobbyDetails(lobbyPinId),
+        refreshMembers(lobbyPinId),
+      ]);
+    } catch (assignError) {
+      setActionError(
+        assignError instanceof Error
+          ? assignError.message
+          : "Could not assign lobby host.",
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
   async function handleSwapRole() {
     if (!lobbyPinId || !isWaiting || isSubmitting || !isConnected) return;
 
@@ -918,6 +1055,12 @@ function LobbyRoomPageContent() {
                 <LobbyRoster
                   names={members.playerList}
                   readyNames={members.readyPlayerList}
+                  profileList={members.playerProfileList}
+                  currentUserId={currentUserId}
+                  isHost={isHost}
+                  isWaiting={isWaiting}
+                  isSubmitting={isSubmitting}
+                  onAssignHost={handleAssignHost}
                   isLoading={isMembersLoading}
                 />
               </LobbyPanel>
@@ -927,6 +1070,12 @@ function LobbyRoomPageContent() {
               >
                 <LobbyRoster
                   names={members.spectatorList}
+                  profileList={members.spectatorProfileList}
+                  currentUserId={currentUserId}
+                  isHost={isHost}
+                  isWaiting={isWaiting}
+                  isSubmitting={isSubmitting}
+                  onAssignHost={handleAssignHost}
                   isLoading={isMembersLoading}
                 />
               </LobbyPanel>
