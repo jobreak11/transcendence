@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import React from "react";
 import { redirect } from "next/navigation";
 import NotificationPopup from "../notificationPopup";
+import GlobalChat from "./globalChat";
 import { MainSocketProvider } from "./_context/useMainSocket";
 
 export default async function ProtectedLayout({
@@ -20,6 +21,7 @@ export default async function ProtectedLayout({
   return (
     <MainSocketProvider accessToken={accessToken}>
       <NotificationPopup />
+      <GlobalChat />
       <main>{children}</main>
     </MainSocketProvider>
   );
