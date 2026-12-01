@@ -15,6 +15,9 @@ import { UpdateUserDto, updateUserSchema } from "../../../modules/user/dto/updat
 import { HttpAllExceptionsFilter } from "../../filters/HttpAllExceptionsFilter.js";
 import { IpThrottlerGuard } from "../../../modules/auth/guards/ip-throttler/ip-throttler.guard.js";
 import { IsUserOnlineDto } from "./dtos/is-user-online.dto.js";
+import { ZodQueryValidationPipe } from "../../../pipes/ZodQueryValidationPipe.js";
+import { QueryAnyDto, zodQueryAnySchema } from "../../../zod-schemas/zod-query-any.schema.js";
+import { GetUserProfileOnlineDto } from "./dtos/get-user-profile-online.dto.js";
 
 @ApiTags("Users")
 @UseFilters(HttpAllExceptionsFilter)
@@ -38,20 +41,20 @@ export class InternalUsersUserController {
     description:
       'Retrieves the authenticated user’s profile if no query params are passed. Provide either `id` or `tagId` to view another user’s profile. Providing both will return a 400 error.',
   })
-  @ApiQuery({
-    name: 'id',
-    required: false,
-    type: String,
-    description: 'Lookup target profile by User ID (mutually exclusive with tagId)',
-    example: 'usr_12345',
-  })
-  @ApiQuery({
-    name: 'tagId',
-    required: false,
-    type: String,
-    description: 'Lookup target profile by Tag/Handle (mutually exclusive with id)',
-    example: 'gamer_tag_99',
-  })
+  // @ApiQuery({
+  //   name: 'id',
+  //   required: false,
+  //   type: String,
+  //   description: 'Lookup target profile by User ID (mutually exclusive with tagId)',
+  //   example: 'usr_12345',
+  // })
+  // @ApiQuery({
+  //   name: 'tagId',
+  //   required: false,
+  //   type: String,
+  //   description: 'Lookup target profile by Tag/Handle (mutually exclusive with id)',
+  //   example: 'gamer_tag_99',
+  // })
   @ApiOkResponse({
     type: GetUserProfileDto,
     description: 'Successfully retrieved user profile data',
@@ -72,19 +75,24 @@ export class InternalUsersUserController {
   @Get('profile')
   async getProfile(
     @Req() req: any,
-    @Query('id', new ParseUUIDPipe({optional: true})) id?: string,
-    @Query('tagId' ) tagId?: string,
-  ): Promise<GetUserProfileDto> {
+    @Query(new ZodQueryValidationPipe(zodQueryAnySchema)) query: QueryAnyDto
+    // @Query('id', new ParseUUIDPipe({optional: true})) id?: string,
+    // @Query('tagId' ) tagId?: string,
+  ): Promise<GetUserProfileOnlineDto> {
 
     let result;
-    if (tagId && id) {
-      throw new BadRequestException('must not contain both query params!');
-    } else if (!tagId && !id) {
-      result = await this.userService.findOne(req.user.id);
-    } else if (tagId) {
-      result = await this.userService.findByTagId(tagId);
-    } else {
-      result = await this.userService.findOne(id ?? '');
+
+    if (query.tagId) {
+      result = await this.userService.findByTagId(query.tagId);
+    }
+    else if (query.email) {
+      result = await this.userService.findByEmail(query.email);
+    }
+    else if (query.userId) {
+      result = await this.userService.findOne(query.userId);
+    }
+    else {
+      result = await this.userService.findOne(req.user.id)
     }
 
     let resName: string | null = null;
@@ -99,7 +107,10 @@ export class InternalUsersUserController {
     const slice = getUserProfileSchema.safeParse({...result, titleName: resName});
 
     if (slice.success) {
-      return slice.data
+      return {
+        ...slice.data,
+        is_online: await this.userService.isUserOnline(slice.data.id).catch(() => false)
+      }
     }
 
     this.logger.error({

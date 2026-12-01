@@ -40,8 +40,8 @@ export const user_profiles = pgTable("user_profiles", {
 });
 
 const insertUserProfileSchema = createInsertSchema(user_profiles, {
-  displayName: (schema) => schema.min(1).nullish(),
-  avatarUrl: z.string().max(500).nullish(),
+  displayName: (schema) => schema.trim().min(1).nullish(),
+  avatarUrl: z.string().trim().max(500).nullish(),
   pronoun: z.enum(PronounType).nullish(),
   cardTheme: z.enum(PokerCardTheme).optional()
 }).strict()

@@ -13,6 +13,8 @@ type test = z.infer<typeof zodQueryGetMatchSchema>;
 export class QueryGetMatchesDto extends QueryLimitOffsetDto {
 
     @ApiProperty({
+        type: String,
+        required: false,
         description: "the target user Id"
     })
     userId: string | undefined;

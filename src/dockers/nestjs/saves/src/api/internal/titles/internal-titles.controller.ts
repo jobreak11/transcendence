@@ -44,7 +44,7 @@ export class InternalTitlesController {
     type: [GetUserTitleDto]
   })
   @ApiOperation({
-    summary: "get all the titles available for this current user / specific titles",
+    summary: "get all the titles available for this current user",
     description: " receive an array of this user titles \
       available"
   })
@@ -62,18 +62,18 @@ export class InternalTitlesController {
     description: "provide the query to get the detail of the \
       specific title by id or by name"
   })
-  @ApiQuery({
-    name: "titleId",
-    required: false,
-    type: String,
-    description: "the id of the title"
-  })
-  @ApiQuery({
-    name: "titleName",
-    required: false,
-    type: String,
-    description: "the name of the title"
-  })
+  // @ApiQuery({
+  //   name: "titleId",
+  //   required: false,
+  //   type: String,
+  //   description: "the id of the title"
+  // })
+  // @ApiQuery({
+  //   name: "titleName",
+  //   required: false,
+  //   type: String,
+  //   description: "the name of the title"
+  // })
   @ApiForbiddenResponse({
     description: "the titleId and titleName query cannot go together",
   })

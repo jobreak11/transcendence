@@ -103,10 +103,13 @@ This project has used artificial intelligence to assist the process in categorie
 - Implement match history system
 
 **🧑‍🔧 <u>Technical Lead Srussame</u>**
-- Implement docker & containers for the project
-- Implement services such as nginx, postgresql, adminer, dozzle
-- Organize data structure, schema, and storage
-- Create backend API request for frontend
+- Select the project tech stack, organize the entire codebase structure, and build automation workflows with Makefile and helper scripts
+- Provision containerized infrastructure and core services using Docker, Nginx, PostgreSQL, Redis, Adminer, and Dozzle
+- Architect and bootstrap the core backend foundation and real-time WebSocket communication system
+- Design the ERD and implement the data layer, covering ORM setup, database tables, Redis integration, and schema validation
+- Develop project API endpoints covering users, titles, trophies, achievements, friends, chat, game lobbies, match stats, and admin tools
+- Implement the Next.js Backend-for-Frontend (BFF) layer and API route handlers for frontend-backend integration
+- Build end-to-end backend security and authentication, including OAuth (Google & 42), JWT token management, and API rate limiting
 
 **🧑‍⚖️ <u>Product Manager Gyeepach</u>**
 - Organized meetings and secretary duties on Discord

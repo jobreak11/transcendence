@@ -31,19 +31,23 @@ type test = z.infer<typeof zodQueryAnySchema>;
 export class QueryAnyDto implements test {
 
   @ApiProperty({
-    description: "target User Id"
-
+    description: "target User Id",
+    type: String,
+    required: false
   })
   userId?: string | undefined;
   @ApiProperty({
-    description: "target User tagId"
+    description: "target User tagId",
+    type: String,
+    required: false
 
   })
   tagId?: string | undefined;
 
   @ApiProperty({
-    description: "target User email"
-
+    description: "target User email",
+    type: String,
+    required: false
   })
   email?: string | undefined;
 

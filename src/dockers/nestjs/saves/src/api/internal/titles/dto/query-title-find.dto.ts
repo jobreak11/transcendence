@@ -16,11 +16,16 @@ type test = z.infer<typeof zodQueryTitleFindSchema>;
 export class QueryTitleFindDto implements test {
 
     @ApiProperty({
-
+      type: String,
+      required: false,
+      description: "the target title Id"
     })
     titleId?: string | undefined;
 
     @ApiProperty({
+      type: String,
+      required: false,
+      description: "the target title Name"
         
     })
     titleName?: string | undefined;

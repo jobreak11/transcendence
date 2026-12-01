@@ -25,11 +25,15 @@ type test = z.infer<typeof zodQueryLimitOffsetSchema>;
 export class QueryLimitOffsetDto implements test{
 
     @ApiProperty({
+        type: Number,
+        required: false,
         description: "the limit"
     })
     limit: number;
 
     @ApiProperty({
+        type: Number,
+        required: false,
         description: "the offset'"
     })
     offset: number;

@@ -28,27 +28,14 @@ export const users = pgTable("users", {
 
 	email:varchar("email", {length: 90}).unique().notNull(),
 
-	password:text("password"),
+  hashedRefreshToken: text("hashed_refresh_token"),
 
-	//role:roleEnum("role").default(Role.USER).notNull(),
+	password: text("password"),
+
 	role:roleEnum("role").default(Role.USER).notNull(),
-
-	hashedRefreshToken:text("hashed_refresh_token"),
-
-	//displayName:varchar("display_name", {length: 100}),
-
-	//avatarUrl: varchar("avatar_url", {length: 500}),
 
 	createdAt: timestamp("created_at", {withTimezone: true}).defaultNow().notNull(),
 
-  //pronoun: pronounTypeEnum("pronoun"),
-
-  //signature: varchar("signature", {length: 100}),
-
-  //activeTitleId: uuid("active_title_id").references(() => titles.id, 
-  //{onDelete: "set null"}),
-
-  //cardTheme: pokerCardThemeEnum("card_theme").notNull().default(PokerCardTheme.STANDARD),
 }, (t) => [
   index("users_email_asc_idx").on(t.email),
   index("users_created_at_idx").on(desc(t.createdAt))
