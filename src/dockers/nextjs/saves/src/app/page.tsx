@@ -6,6 +6,106 @@ import Image from "next/image";
 import logo3D from "../assets/logo3D.svg";
 
 
+const aboutCopy = {
+  en: {
+    label: "English",
+    title: "About Us",
+    intro:
+      "Transcend 888 is an online poker game you can play in your browser. It was created as part of the transcendence project at 42. The project is non-commercial and will always be free to play.",
+    gameplay:
+      "Play a quick hand with friends and try your luck, or sign in to track your progress and show off your poker skills. Play from anywhere, with no coins, chips, or payments required.",
+  },
+  th: {
+    label: "ไทย",
+    title: "เกี่ยวกับเรา",
+    intro:
+      "Transcend 888 คือเกมโป๊กเกอร์ออนไลน์ที่เล่นผ่านเว็บเบราว์เซอร์ พัฒนาขึ้นเป็นส่วนหนึ่งของโปรเจกต์ transcendence ของ 42 เกมนี้จัดทำขึ้นโดยไม่มีวัตถุประสงค์เชิงพาณิชย์ และจะเปิดให้เล่นฟรีตลอดไป",
+    gameplay:
+      "เล่นโป๊กเกอร์ได้จากทุกที่ จะชวนเพื่อนมาลองเสี่ยงดวงกันสักตา หรือเข้าสู่ระบบเพื่อบันทึกความคืบหน้าและโชว์ฝีมือให้คนอื่นเห็นก็ได้ สนุกกับโป๊กเกอร์ได้โดยไม่ต้องใช้เหรียญหรือชิป และไม่ต้องจ่ายเงิน",
+  },
+  "zh-Hans": {
+    label: "简体中文",
+    title: "关于我们",
+    intro:
+      "Transcend 888 是一款可以在浏览器中游玩的在线扑克游戏，作为 42 学校的 transcendence 项目开发。本项目不以营利为目的，将永久免费开放。",
+    gameplay:
+      "随时随地来一局扑克。你可以和朋友轻松玩几把，试试手气，也可以登录账号，记录游戏进度，秀出你的牌技。无需金币或筹码，也无需付费。",
+  },
+} as const;
+
+type AboutLanguage = keyof typeof aboutCopy;
+
+const aboutLanguages: AboutLanguage[] = ["en", "th", "zh-Hans"];
+
+function AboutSection() {
+  const [language, setLanguage] = useState<AboutLanguage>("en");
+  const copy = aboutCopy[language];
+ 
+
+  return (
+    <section
+      id="about"
+      aria-labelledby="about-title"
+      className="flex min-h-screen w-full flex-col items-center justify-center px-6 py-16 text-center"
+    >
+      <div className="flex w-full max-w-xl flex-col items-center gap-6">
+        <Reveal>
+          <h1
+            id="about-title"
+            lang={language}
+            className="text-4xl font-bold text-white"
+          >
+            {copy.title}
+          </h1>
+        </Reveal>
+        <fieldset className="flex flex-wrap justify-center gap-2">
+          <legend className="sr-only">
+            Language / ภาษา / 语言
+          </legend>
+
+          {aboutLanguages.map((option) => (
+            <label key={option} lang={option} className="cursor-pointer">
+              <input
+                type="radio"
+                name="about-language"
+                value={option}
+                checked={language === option}
+                onChange={() => setLanguage(option)}
+                className="peer sr-only"
+              />
+              <span className="inline-flex rounded-full border border-neutral-600 px-4 py-2 text-sm text-neutral-300 transition-colors hover:border-neutral-300 peer-checked:border-white peer-checked:bg-white peer-checked:text-black peer-focus-visible:ring-2 peer-focus-visible:ring-sky-400">
+                {aboutCopy[option].label}
+              </span>
+            </label>
+          ))}
+        </fieldset>
+
+        <div lang={language} className="flex flex-col gap-8">
+          <Reveal delay={150}>
+            <h3 className="text-xl leading-relaxed text-neutral-300">
+              {copy.intro}
+            </h3>
+          </Reveal>
+
+          <Reveal delay={450}>
+            <h3 className="text-xl leading-relaxed text-neutral-300">
+              {copy.gameplay}
+            </h3>
+            <br></br>
+            <Link
+              href="/about"
+              className="rounded-lg border-transparent bg-red-600 px-2.5 py-2 text-center font-bold text-white no-underline text-sm
+              "
+            >
+              Learn More
+            </Link>
+          </Reveal>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function Reveal({ children, delay = 0 }: { children: React.ReactNode; delay?: number }) {
   const [isVisible, setIsVisible] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -67,19 +167,15 @@ export default function Page() {
             href="/auth/signin"
             className="rounded-lg border-transparent bg-red-600 px-2.5 py-2 text-center font-bold text-white no-underline"
           >Login</Link>
-          {/* <form action={signOut}>
-          <button 
-            type="submit"
-            // className="w-full bg-red-600 border-black hover:bg-red-700 text-white font-bold rounded-md px-4 py-1.5 cursor-pointer disabled:opacity-50"
-          >Sign Out</button>
-          </form> */}
         </div>
       </div>
       <a href="#about" 
           className="absolute bottom-6 flex flex-col items-center text-neutral-400 hover:text-white transition-colors gap-1 text-xs cursor-pointer">
       </a>
     </main>
-    <section id="about" className="min-h-screen w-full flex flex-col items-center justify-center px-6 py-16 text-center">
+    <AboutSection />
+     
+    {/* <section id="about" className="min-h-screen w-full flex flex-col items-center justify-center px-6 py-16 text-center">
         <div className="max-w-xl w-full flex flex-col items-center gap-6">
           <Reveal>
             <h2 className="text-2xl sm:text-3xl font-bold text-white">
@@ -111,7 +207,7 @@ export default function Page() {
           </Reveal>
 
         </div>
-      </section>
+      </section> */}
     
     </div>
   )

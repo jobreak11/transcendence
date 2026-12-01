@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 
+import { useLanguage } from "../language/LanguageProvider";
+
 type TournamentStatus =
   | "OPEN"
   | "SEEDING"
@@ -47,6 +49,7 @@ type TournamentDetail = TournamentSummary & {
   }[];
 };
 
+
 const inputStyles =
   "rounded-md border border-[#666] bg-[#2a2a2a] px-3 py-2 text-white outline-none focus:ring-2 focus:ring-red-600";
 
@@ -68,6 +71,7 @@ async function getErrorMessage(response: Response) {
 }
 
 export default function TournamentMode() {
+  const { dictionary } = useLanguage();
   const [tournaments, setTournaments] = useState<TournamentSummary[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [detail, setDetail] = useState<TournamentDetail | null>(null);
@@ -185,7 +189,7 @@ export default function TournamentMode() {
       <div className="mt-[3vh] flex h-fit w-[90vw] flex-col self-center gap-5 bg-[rgba(42,42,42,0.75)] p-[2%] max-[800px]:w-[94vw] max-[800px]:p-[3%]">
         <form className="flex flex-wrap items-end gap-3 border-b border-[#aaa] pb-5" onSubmit={submitCreate}>
           <label className="flex min-w-[220px] flex-1 flex-col gap-1">
-            <span>Tournament name</span>
+            <span>{dictionary.tournament.tournamentName}</span>
             <input
               className={inputStyles}
               value={name}
@@ -196,7 +200,7 @@ export default function TournamentMode() {
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span>Registration ends</span>
+            <span>{dictionary.tournament.registrationEnds}</span>
             <input
               className={inputStyles}
               type="datetime-local"
@@ -206,7 +210,7 @@ export default function TournamentMode() {
             />
           </label>
           <label className="flex w-40 flex-col gap-1">
-            <span>Max players (optional)</span>
+            <span>{dictionary.tournament.maxPlayer} ({dictionary.tournament.optional})</span>
             <input
               className={inputStyles}
               type="number"
@@ -221,7 +225,7 @@ export default function TournamentMode() {
             disabled={isLoading}
             className="rounded-lg bg-red-600 px-4 py-2 font-bold text-white hover:bg-red-700 disabled:opacity-50"
           >
-            Create tournament
+            {dictionary.tournament.createTournament}
           </button>
         </form>
 
@@ -230,7 +234,7 @@ export default function TournamentMode() {
         ) : (
           <div className="grid gap-3 md:grid-cols-[minmax(240px,1fr)_2fr]">
             <div className="flex flex-col gap-2">
-              <h2 className="text-xl font-bold text-[#ffd700]">Tournaments</h2>
+              <h2 className="text-xl font-bold text-[#ffd700]">{dictionary.tournament.tournamentName}</h2>
               {tournaments.map((tournament) => (
                 <button
                   type="button"
@@ -286,43 +290,44 @@ function TournamentDetails({
     && Date.parse(tournament.registrationEndsAt) > Date.now();
   const isFull = tournament.maxParticipants !== null
     && tournament.participantCount >= tournament.maxParticipants;
+  const { dictionary } = useLanguage();
 
   return (
     <article>
       <h2 className="my-2 text-center font-serif text-2xl font-bold text-[#ffd700]">
         {tournament.name}
       </h2>
-      <p>Status: {tournament.status}</p>
-      <p>Registration ends: {new Date(tournament.registrationEndsAt).toLocaleString()}</p>
+      <p>{dictionary.tournament.status}: {tournament.status}</p>
+      <p>{dictionary.tournament.registrationEnds}: {new Date(tournament.registrationEndsAt).toLocaleString()}</p>
       <p>
-        Participants: {tournament.participantCount}
+        {dictionary.tournament.participants}: {tournament.participantCount}
         {tournament.maxParticipants ? `/${tournament.maxParticipants}` : ""}
       </p>
       <div className="my-3 flex flex-wrap gap-2">
         {registrationOpen && !isFull && !tournament.isRegistered && (
           <button type="button" onClick={onRegister} disabled={isLoading} className="rounded bg-red-600 px-3 py-2 font-bold disabled:opacity-50">
-            Register
+            {dictionary.tournament.register}
           </button>
         )}
         {registrationOpen && tournament.isRegistered && (
           <button type="button" onClick={onUnregister} disabled={isLoading} className="rounded bg-gray-700 px-3 py-2 disabled:opacity-50">
-            Unregister
+            {dictionary.tournament.unregister}
           </button>
         )}
         {registrationOpen && tournament.isHost && (
           <button type="button" onClick={onClose} disabled={isLoading} className="rounded bg-amber-700 px-3 py-2 font-bold disabled:opacity-50">
-            Close registration now
+            {dictionary.tournament.closeRegisterNow}
           </button>
         )}
         {registrationOpen && isFull && (
-          <span className="rounded bg-gray-800 px-3 py-2">Tournament is full</span>
+          <span className="rounded bg-gray-800 px-3 py-2">{dictionary.tournament.tournamentFull}</span>
         )}
         {tournament.currentLobbyPinId && (
           <Link
             href={`/game?tableSessionId=${encodeURIComponent(tournament.currentLobbyPinId)}`}
             className="rounded bg-emerald-700 px-3 py-2 font-bold"
           >
-            Enter my table
+            {dictionary.tournament.enterMyTable}
           </Link>
         )}
       </div>
@@ -363,7 +368,7 @@ function TournamentDetails({
       )}
       {tournament.status === "OPEN" && (
         <p className="mt-3 text-sm text-white/70">
-          When registration closes, players will be shuffled into tables. Tables open immediately, with a one-minute countdown before the first hand.
+          {dictionary.tournament.description}
         </p>
       )}
     </article>

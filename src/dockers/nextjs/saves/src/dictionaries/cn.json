@@ -142,6 +142,17 @@
   },
   
   "tournament": {
+    "tournamentName": "锦标赛名称",
+    "registrationEnds": "报名截止时间",
+    "maxPlayer": "玩家人数上限",
+    "optional": "选填",
+    "createTournament": "创建锦标赛",
+    "participants": "参赛玩家",
+    "closeRegisterNow": "立即关闭报名",
+    "description": "报名结束后，玩家将被随机分配到各个牌桌。牌桌将立即开放，倒计时一分钟后开始第一手牌。",
+    "unregister": "取消报名",
+    "tournamentFull": "锦标赛已满员",
+    "enterMyTable": "进入我的牌桌",
     "status": "状态",
     "registrationDate": "报名时间",
     "competitionDate": "比赛时间",
