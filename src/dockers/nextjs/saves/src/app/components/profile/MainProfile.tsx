@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useFormatter, useTranslations } from "next-intl";
 
 import ProfileImage from "./ProfileImage";
 import FriendRequestsPanel from "../friends/FriendsRequestPanel";
-import { useLanguage } from "../language/LanguageProvider";
 
 import { getAboutFriends, getAboutTrophies } from "../../../lib/about-api";
 import {
@@ -19,14 +19,18 @@ type StatisticsState =
   | { status: "success"; data: UserGameStatisticDto | null }
   | { status: "error"; message: string };
 
-export default function MainProfile({
-  profile,
-}: {
+type MainProfileProps = {
   profile: UserProfileResponse;
-}) {
-  const { dictionary } = useLanguage();
+};
+
+export default function MainProfile({ profile }: MainProfileProps) {
+  const tProfile = useTranslations("profile");
+  const tCommon = useTranslations("common");
+  const formatter = useFormatter();
   const { tagId, createdAt, user_profile: details } = profile;
-  const joinedDate = new Date(createdAt).toLocaleDateString();
+  const joinedDate = formatter.dateTime(new Date(createdAt), {
+    dateStyle: "medium",
+  });
 
   const [stats, setStats] = useState<StatisticsState>({ status: "loading" });
 
@@ -119,21 +123,21 @@ export default function MainProfile({
             <table className="aboutme">
               <tbody>
                 <tr>
-                  <td>{dictionary.profile.joined}: {joinedDate}</td>
-                  <td>{dictionary.profile.level}: {statistics?.level ?? "—"}</td>
-                  <td>{dictionary.profile.status}: —</td>
+                  <td>{tProfile("joined")}: {joinedDate}</td>
+                  <td>{tProfile("level")}: {statistics?.level ?? "—"}</td>
+                  <td>{tProfile("status")}: —</td>
                 </tr>
 
                 <tr>
                   <td>
-                    {dictionary.profile.matchesPlayed}:{" "}
+                    {tProfile("matchesPlayed")}:{" "}
                     {statistics?.matchPlayed ?? "—"}
                   </td>
                   <td>
-                    {dictionary.profile.roundsWon}:{" "}
+                    {tProfile("roundsWon")}:{" "}
                     {statistics?.totalHandsWon ?? "—"}
                   </td>
-                  <td>{dictionary.profile.winRate}: {winRate}</td>
+                  <td>{tProfile("winRate")}: {winRate}</td>
                 </tr>
               </tbody>
             </table>
@@ -144,7 +148,7 @@ export default function MainProfile({
           <br />
 
           <div>
-            {dictionary.profile.signature}:{" "}
+            {tProfile("signature")}:{" "}
             {details?.signature?.trim() || "No signature"}
           </div>
         </div>
@@ -152,13 +156,13 @@ export default function MainProfile({
 
       <div className="blogbox collections-card">
         <div className="collection-row">
-          <div>{dictionary.profile.friends}{friendList ? ` (${friendList.total})` : ""}:</div>
+          <div>{tProfile("friends")}{friendList ? ` (${friendList.total})` : ""}:</div>
 
           {friendsError && <p role="alert">{friendsError}</p>}
           {!friendList && !friendsError && (
             <p role="status">Loading friends…</p>
           )}
-          {friendList?.total === 0 && <p>{dictionary.common.nofriends}</p>}
+          {friendList?.total === 0 && <p>{tCommon("nofriends")}</p>}
 
           <div className="iconspan flex flex-wrap gap-2">
             {friendList?.friends.map((friend) => {
@@ -190,13 +194,13 @@ export default function MainProfile({
         </div>
 
         <div className="collection-row">
-          <div>{dictionary.common.trophies}:</div>
+          <div>{tCommon("trophies")}:</div>
 
           {trophiesError && <p role="alert">{trophiesError}</p>}
           {!trophies && !trophiesError && (
             <p role="status">Loading trophies…</p>
           )}
-          {trophies?.length === 0 && <p>{dictionary.common.notrophies}</p>}
+          {trophies?.length === 0 && <p>{tCommon("notrophies")}</p>}
 
           <div className="iconspan flex flex-wrap gap-2">
             {trophies?.map(({ trophy }) => (

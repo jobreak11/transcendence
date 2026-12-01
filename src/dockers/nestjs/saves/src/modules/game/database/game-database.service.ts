@@ -6,6 +6,7 @@ import { game_matches, GameType } from "../../../infrastructure/drizzle/schema/g
 import { MatchProgress } from "../../../api/websocket/game-gateway/dtos/match-progress.dto.js";
 import { LobbyService } from "../../lobby/lobby.service.js";
 import { LobbyRoomType } from "../../lobby/redis/schemas/lobby-generalSettings.redis.schema.js";
+import { AchievementsService } from "../../achievements/achievements.service.js";
 import { logError } from "../../../utility/logError.js";
 import { user_game_matches } from "../../../infrastructure/drizzle/schema/user_game_matches/user_game_matches.schema.js";
 import { user_game_statistics } from "../../../infrastructure/drizzle/schema/user_game_statistics/user_game_statistics.schema.js";
@@ -27,6 +28,7 @@ export class GameDatabaseService {
     constructor(
         @Inject(DRIZZLE) private readonly db: NodePgDatabase<typeof dbSchema.dbRelations>,
         @Inject(forwardRef(() => LobbyService))private readonly lobbyService: WrapperType<LobbyService>,
+        private readonly achievementsService: AchievementsService,
         
     ) {
 
@@ -108,6 +110,29 @@ export class GameDatabaseService {
     async createNewGameMatches(matchProgress: MatchProgress, matchEndedTimestamp: Date, lobbyPinId: string) {
 
         const lobby = await this.lobbyService.getLobbyDto(lobbyPinId);
+        const firstRankedUserIds = new Set<string>();
+
+        if (lobby.generalSettings.roomType === LobbyRoomType.RANKED) {
+            const playerIds = Object.keys(matchProgress.playerStats);
+            const previousRankedMatches = await this.db
+                .select({ userId: user_game_matches.userId })
+                .from(user_game_matches)
+                .innerJoin(game_matches, eq(game_matches.id, user_game_matches.gameMatchId))
+                .where(and(
+                    inArray(user_game_matches.userId, playerIds),
+                    eq(game_matches.gameType, GameType.RANKED),
+                ))
+                .groupBy(user_game_matches.userId);
+            const previouslyRankedPlayers = new Set(
+                previousRankedMatches.map(({ userId }) => userId),
+            );
+
+            for (const [userId, stats] of Object.entries(matchProgress.playerStats)) {
+                if (!previouslyRankedPlayers.has(userId) && stats.playCount > 0) {
+                    firstRankedUserIds.add(userId);
+                }
+            }
+        }
 
         const [newGameMatch] = await this.db.insert(game_matches)
             .values({
@@ -199,6 +224,12 @@ export class GameDatabaseService {
                 }
             })
             .returning();
+
+        await Promise.all(
+            [...firstRankedUserIds].map((userId) =>
+                this.achievementsService.giveUserAchievementByName(userId, "The First Take"),
+            ),
+        );
 
         return newGameMatch; 
     }

@@ -7,6 +7,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import { NextIntlClientProvider } from "next-intl";
 
 import type {
   ReactNode,
@@ -110,12 +111,20 @@ export default function LanguageProvider({
     }),
     [language],
   );
+  const locale =
+    language === "cn" ? "zh-CN" : language;
 
   return (
     <LanguageContext.Provider
       value={value}
     >
-      {children}
+      <NextIntlClientProvider
+        locale={locale}
+        messages={value.dictionary}
+        timeZone="Asia/Bangkok"
+      >
+        {children}
+      </NextIntlClientProvider>
     </LanguageContext.Provider>
   );
 }

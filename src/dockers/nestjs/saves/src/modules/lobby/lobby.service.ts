@@ -157,6 +157,31 @@ export class LobbyService implements OnModuleInit {
 
   }
 
+  async assignLobbyHost(
+    hostUserId: string,
+    targetUserId: string,
+    lobbyPinId: string,
+  ) {
+    const [lobbyData, isHostInLobby] = await Promise.all([
+      this.lobbyRedisService.getLobbyFull(lobbyPinId),
+      this.userRedisService.isUserInLobby(hostUserId, lobbyPinId),
+    ]);
+
+    if (!isHostInLobby) {
+      throw new NotFoundException("host is not in the target lobby");
+    }
+
+    if (lobbyData.details.hostUserId !== hostUserId) {
+      throw new ForbiddenException("must be host to assign the lobby host");
+    }
+
+    if (lobbyData.details.roomStatus !== LobbyRoomStatus.WAITING) {
+      throw new ForbiddenException("host can only be reassigned while the lobby is waiting");
+    }
+
+    return this.lobbyRedisService.lobbySetHost(targetUserId, lobbyPinId);
+  }
+
   async leaveLobbyUser(leaveUserId: string, lobbyPinId: string) {
 
     await this.lobbyRedisService.lobbyUserLeave(leaveUserId, lobbyPinId);
