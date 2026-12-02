@@ -5,6 +5,10 @@ import { PublicUserAndProfileAndTitleDto } from "./dtos/public-user-and-profile-
 import { PublicUserAndProfileDto } from "./dtos/public-user-and-profile.dto.js";
 import { resultFields } from "drizzle-orm/postgres/client/dist/connection";
 import { PublicUsersTotalCountDto } from "./dtos/public-users-total-count.dto.js";
+import { PublicUserPutUpdateDto } from "./dtos/public-user-put-update.dto.js";
+import { GetUserProfileDto } from "../../internal/users/dtos/get-user-profile.dto.js";
+import { TitlesService } from "../../../modules/titles/titles.service.js";
+import { CreateUserDto } from "../../../modules/user/dto/create-user.dto.js";
 
 @Injectable()
 export class PublicUsersService {
@@ -13,8 +17,16 @@ export class PublicUsersService {
 
     constructor(
         private readonly userService: UserService,
+        private readonly titleService: TitlesService
 
     ) {}
+
+    async createUser(payload: CreateUserDto) {
+
+        const result = await this.userService.create(payload);
+
+        return result;
+    }
 
     async findById(userId: string)
     :Promise<PublicUserAndProfileDto>
@@ -122,4 +134,38 @@ export class PublicUsersService {
         }
     }
 
+
+    async removeUser(userId: string) {
+
+        const result = await this.userService.remove(userId);
+
+        return result
+    }
+
+    async updateUser(userId: string, payload: PublicUserPutUpdateDto)
+
+    : Promise<GetUserProfileDto> {
+
+        const result = await this.userService.update(userId, {
+            user_profile: {
+                ...payload
+            }
+        })
+
+        return {
+            email: result.email,
+            role: result.role,
+            createdAt: result.createdAt,
+            tagId: result.tagId,
+            titleName: result.user_profile.activeTitleId ? ((await this.titleService.findOne(result.user_profile.activeTitleId).catch(() => null))?.name ?? null ) : null,
+            user_profile: {
+                activeTitleId: result.user_profile.activeTitleId,
+                avatarUrl: result.user_profile.avatarUrl,
+                cardTheme: result.user_profile.cardTheme,
+                displayName: result.user_profile.displayName,
+                pronoun: result.user_profile.pronoun,
+                signature: result.user_profile.signature
+            }
+        }
+    }
 }

@@ -1,4 +1,4 @@
-import { BadRequestException, Controller, Get, InternalServerErrorException, Logger, ParseIntPipe, ParseUUIDPipe, Query, Req, UseFilters, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Get, InternalServerErrorException, Logger, ParseIntPipe, ParseUUIDPipe, Put, Query, Req, UseFilters, UseGuards } from "@nestjs/common";
 import { 
     ApiBadRequestResponse, 
     ApiInternalServerErrorResponse, 
@@ -22,6 +22,9 @@ import { byRoleHttp } from "../../../utility/by-role.helper.js";
 import { ZodQueryValidationPipe } from "../../../pipes/ZodQueryValidationPipe.js";
 import { QueryLimitOffsetDto, zodQueryLimitOffsetSchema } from "../../../zod-schemas/zod-query-limit-offset.schema.js";
 import { QueryAnyDto, zodQueryAnySchema } from "../../../zod-schemas/zod-query-any.schema.js";
+import { ZodValidationPipe } from "../../../pipes/ZodValidationPipe.js";
+import { UpdateUserDto, updateUserSchema } from "../../../modules/user/dto/update-user.dto.js";
+import { PublicUserPutUpdateDto, updatePutUserSchema } from "./dtos/public-user-put-update.dto.js";
 
 @ApiTags('Users API')
 @UseGuards(
@@ -136,5 +139,14 @@ export class PublicUsersUserController {
 
     }
 
+	@Put('update')
+	updateUser(
+        @Req() req: any,
+        @Body(new ZodValidationPipe(updatePutUserSchema)) updateUserDto: PublicUserPutUpdateDto
+    ) {
+
+        return this.publicUsersService.updateUser(req.user.id, updateUserDto);
+
+    }
 
 }
