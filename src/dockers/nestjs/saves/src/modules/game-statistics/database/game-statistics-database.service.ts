@@ -87,7 +87,36 @@ export class GameStatisticsDatabaseService {
         })
 
         if (!result) {
-            throw errorWithCode(HttpStatus.NOT_FOUND, "target userId user game stats not found");
+            // if not found then generated newly statistic first
+
+            const newStats = await this.db.insert(user_game_statistics)
+                .values({
+                    userId: userId
+                })
+                .returning()
+
+
+            const newresult = await this.db.query.user_game_statistics.findFirst({
+                where: {
+                    userId: userId
+                },
+                with: {
+                    user: {
+                        with: {
+                            user_profile: true
+                        }
+                    }
+                },
+            })
+
+            if (!newresult) {
+                throw errorWithCode(
+                    HttpStatus.NOT_FOUND,
+                    "target userId not found"
+                );
+            }
+
+            return newresult;
         }
         return result;
     }

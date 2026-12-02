@@ -52,7 +52,10 @@ function createDraft(profile: UserProfileResponse): ProfileDraft {
     confirmPassword: "",
   };
 }
-
+      // throw errorWithCode(
+      //   HttpStatus.NOT_FOUND,
+      //   "user not in any lobby"
+      // )
 export default function AccountSettings({
   profile,
   onSaved,
@@ -113,9 +116,9 @@ export default function AccountSettings({
    * /api/auth/admin/check returns an empty body with a 2xx status on success,
    * or a failed status (e.g., 401/403) if validation fails.
    */
-  useEffect(() => {
-    if (hasAdminRole) {
-      setIsAdmin(true);
+    useEffect(() => {
+    if (!hasAdminRole) {
+      setIsAdmin(false);
       return;
     }
 
@@ -129,7 +132,6 @@ export default function AccountSettings({
           cache: "no-store",
           signal: controller.signal,
         });
-
         setIsAdmin(response.ok);
       } catch (error) {
         if ((error as Error).name !== "AbortError") {

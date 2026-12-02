@@ -11,7 +11,6 @@ export function OauthButton() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const callbackUrl = searchParams.get('callbackUrl') || '/';
-  console.log({callbackUrl});
 
   const handleGoogleLogin = () => {
     window.location.href = `/api/auth/google/login?callbackUrl=${encodeURIComponent(callbackUrl)}`;

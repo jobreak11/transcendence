@@ -246,10 +246,11 @@ export class LobbyService implements OnModuleInit {
     const lobbyList = await this.userRedisService.getUserLobbyList(userId);
 
     if (lobbyList.length === 0) {
-      throw errorWithCode(
-        HttpStatus.NOT_FOUND,
-        "user not in any lobby"
-      )
+      return [];
+      // throw errorWithCode(
+      //   HttpStatus.NOT_FOUND,
+      //   "user not in any lobby"
+      // )
     }
 
     const promises = lobbyList.map((id) => {

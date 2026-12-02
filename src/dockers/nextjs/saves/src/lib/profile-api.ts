@@ -170,10 +170,12 @@ async function readResponseBody(response: Response): Promise<unknown> {
 export async function createApiError(response: Response) {
   const responseBody = await readResponseBody(response);
 
-  console.error("Full API error response:", {
+  if (process.env.NODE_ENV !== "production") {
+    console.error("Full API error response:", {
     status: response.status,
     data: responseBody,
-  });
+    });
+  }
 
   if (typeof responseBody === "string") {
     return new ApiError(responseBody, response.status);
@@ -242,6 +244,10 @@ export async function getMyGameStatistics(
   });
 
   if (!response.ok) {
+    if (response.status === 401 || response.status === 404) {
+      return null; // No throw = no console error
+    }
+
     const responseBody =
       response.status === 404 ? null : await readResponseBody(response.clone());
     const errorData =

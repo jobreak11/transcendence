@@ -21,8 +21,11 @@ export class GameStatisticsService {
         return this.gameStatisticsDatabaseService.findOne(userId);
     }
 
-    findOneV2( userId: string ) {
-        return this.gameStatisticsDatabaseService.findOneV2(userId);
+    async findOneV2( userId: string ) {
+
+        await this.userService.findOne(userId);
+
+        return await this.gameStatisticsDatabaseService.findOneV2(userId);
     }
 
     getAllUserStats(limit: number = 50, offset: number = 0, orderByRank: boolean = true) {

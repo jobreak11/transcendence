@@ -148,7 +148,7 @@ export default function Page() {
         <div className="w-[30vw] max-w-[400px] h-[30vw] max-h-[400px] relative flex items-center justify-center">
 
           <div className="w-full h-full flex flex-col items-center justify-center gap-1">
-            <Image src={logo3D} alt="Transcend 888 Logo"></Image>
+            <Image loading="eager" src={logo3D} alt="Transcend 888 Logo"></Image>
           </div>
         </div>
 

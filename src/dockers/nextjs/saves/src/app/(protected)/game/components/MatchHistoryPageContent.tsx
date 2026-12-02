@@ -287,13 +287,94 @@ export default function MatchHistoryPageContent({
     }
   }, []);
 
+  // useEffect(() => {
+  //   if (
+  //     !history
+  //     || isRankedMatch
+  //     || isCheckingTournamentOutcome
+  //     || tournamentOutcome
+  //   ) return;
+
+  //   if (!isMainConnected) {
+  //     setIsLoadingMatchLobby(true);
+  //     return;
+  //   }
+
+  //   let active = true;
+  //   setIsLoadingMatchLobby(true);
+  //   void findMatchLobby(history.tableSessionId, t)
+  //     .then((lobby) => {
+  //       if (!active) return;
+  //       setMatchLobby(lobby);
+  //     })
+  //     .catch((error: unknown) => {
+  //       if (active) {
+  //         setReturnError(
+  //           error instanceof Error ? error.message : t("couldNotDetermineMatchType"),
+  //         );
+  //       }
+  //     })
+  //     .finally(() => {
+  //       if (active) setIsLoadingMatchLobby(false);
+  //     });
+
+  //   return () => {
+  //     active = false;
+  //   };
+  // }, [history, isRankedMatch, isCheckingTournamentOutcome, tournamentOutcome, isMainConnected, t]);
+
+  // useEffect(() => {
+  //   if (!history || isRankedMatch) return;
+  //   const gameMatchId = history.gameMatchId;
+  //   if (!gameMatchId) {
+  //     setIsCheckingTournamentOutcome(false);
+  //     return;
+  //   }
+
+  //   let active = true;
+  //   let retryTimer: number | undefined;
+  //   let attempts = 0;
+  //   setTournamentOutcome(null);
+  //   setTournamentOutcomeError("");
+  //   setIsCheckingTournamentOutcome(true);
+
+  //   const checkOutcome = async () => {
+  //     try {
+  //       const outcome = await getTournamentMatchOutcome(gameMatchId, t);
+  //       if (!active) return;
+  //       if (outcome?.status === "PENDING" && attempts < 20) {
+  //         attempts += 1;
+  //         retryTimer = window.setTimeout(() => void checkOutcome(), 500);
+  //         return;
+  //       }
+  //       setTournamentOutcome(outcome);
+  //       setIsCheckingTournamentOutcome(false);
+  //       if (outcome) setIsLoadingMatchLobby(false);
+  //     } catch (outcomeError) {
+  //       if (!active) return;
+  //       setTournamentOutcomeError(
+  //         outcomeError instanceof Error
+  //           ? outcomeError.message
+  //           : t("couldNotDetermineTournamentResult"),
+  //       );
+  //       setIsCheckingTournamentOutcome(false);
+  //     }
+  //   };
+
+  //   void checkOutcome();
+  //   return () => {
+  //     active = false;
+  //     if (retryTimer !== undefined) window.clearTimeout(retryTimer);
+  //   };
+  // }, [history, isRankedMatch, t]);
+
+    // 1. First, load the match lobby for non-ranked matches
   useEffect(() => {
-    if (
-      !history
-      || isRankedMatch
-      || isCheckingTournamentOutcome
-      || tournamentOutcome
-    ) return;
+    if (!history || isRankedMatch) {
+      setIsLoadingMatchLobby(false);
+      setIsCheckingTournamentOutcome(false);
+      return;
+    }
 
     if (!isMainConnected) {
       setIsLoadingMatchLobby(true);
@@ -302,16 +383,23 @@ export default function MatchHistoryPageContent({
 
     let active = true;
     setIsLoadingMatchLobby(true);
+
     void findMatchLobby(history.tableSessionId, t)
       .then((lobby) => {
         if (!active) return;
         setMatchLobby(lobby);
+
+        // ✅ If this is NOT a tournament lobby, skip the tournament API call completely!
+        if (lobby?.generalSettings.roomType !== "TOURNAMENT") {
+          setIsCheckingTournamentOutcome(false);
+        }
       })
       .catch((error: unknown) => {
         if (active) {
           setReturnError(
             error instanceof Error ? error.message : t("couldNotDetermineMatchType"),
           );
+          setIsCheckingTournamentOutcome(false);
         }
       })
       .finally(() => {
@@ -321,12 +409,16 @@ export default function MatchHistoryPageContent({
     return () => {
       active = false;
     };
-  }, [history, isRankedMatch, isCheckingTournamentOutcome, tournamentOutcome, isMainConnected, t]);
+  }, [history, isRankedMatch, isMainConnected, t]);
 
+  // 2. ONLY check tournament outcome if the lobby is actually a TOURNAMENT
   useEffect(() => {
-    if (!history || isRankedMatch) return;
+    if (!history || isRankedMatch || isLoadingMatchLobby) return;
+
+    const isTournamentRoom = matchLobby?.generalSettings.roomType === "TOURNAMENT";
     const gameMatchId = history.gameMatchId;
-    if (!gameMatchId) {
+
+    if (!isTournamentRoom || !gameMatchId) {
       setIsCheckingTournamentOutcome(false);
       return;
     }
@@ -342,14 +434,15 @@ export default function MatchHistoryPageContent({
       try {
         const outcome = await getTournamentMatchOutcome(gameMatchId, t);
         if (!active) return;
+
         if (outcome?.status === "PENDING" && attempts < 20) {
           attempts += 1;
           retryTimer = window.setTimeout(() => void checkOutcome(), 500);
           return;
         }
+
         setTournamentOutcome(outcome);
         setIsCheckingTournamentOutcome(false);
-        if (outcome) setIsLoadingMatchLobby(false);
       } catch (outcomeError) {
         if (!active) return;
         setTournamentOutcomeError(
@@ -362,11 +455,13 @@ export default function MatchHistoryPageContent({
     };
 
     void checkOutcome();
+
     return () => {
       active = false;
       if (retryTimer !== undefined) window.clearTimeout(retryTimer);
     };
-  }, [history, isRankedMatch, t]);
+  }, [history, isRankedMatch, isLoadingMatchLobby, matchLobby, t]);
+
 
   const rankedPlayers: Array<[string, number]> = history
     ? Object.keys(history.playerPlaces)

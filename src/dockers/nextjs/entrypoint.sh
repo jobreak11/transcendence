@@ -104,6 +104,9 @@ const nextConfig = {
     '${TRANSCENDENCE_LOCAL_IP_ADDRESS}.sslip.io',
     'localhost',
   ],
+  compiler: {
+    removeConsole: process.env.NODE_ENV === 'production',
+  },
   experimental: {
     serverActions: {
       allowedOrigins: [
