@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import {
   acceptFriendRequest,
   getFriendData,
@@ -40,6 +41,7 @@ function getSenderTagId(request: SenderRecord): string | undefined {
 export default function FriendRequestsPanel({
   onRequestHandled,
 }: FriendRequestsPanelProps) {
+  const t = useTranslations("friends");
   const [friendData, setFriendData] = useState<FriendData | null>(null);
   const [senders, setSenders] = useState<Record<string, SenderDetails>>({});
   const [error, setError] = useState("");
@@ -93,7 +95,7 @@ export default function FriendRequestsPanel({
           setError(
             err instanceof Error
               ? err.message
-              : "Unable to load friend requests.",
+              : t("unableLoadFriendRequests"),
           );
         }
       }
@@ -102,7 +104,7 @@ export default function FriendRequestsPanel({
     void loadFriends();
 
     return () => controller.abort();
-  }, []);
+  }, [t]);
 
   async function handleResponse(action: "accept" | "reject", userId: string) {
     if (!friendData || processingUserId !== null) return;
@@ -143,7 +145,11 @@ export default function FriendRequestsPanel({
       }
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : `Unable to ${action} request.`,
+        err instanceof Error
+          ? err.message
+          : action === "accept"
+            ? t("unableAcceptRequest")
+            : t("unableDeclineRequest"),
       );
     } finally {
       setProcessingUserId(null);
@@ -154,17 +160,19 @@ export default function FriendRequestsPanel({
     <section className="blogbox" aria-labelledby="friend-requests-heading">
       <div className="flex w-full min-w-0 flex-col gap-3">
         <h2 id="friend-requests-heading" className="goldfont text-lg">
-          Friend Requests
+          {t("friendRequests")}
         </h2>
 
         {!friendData && !error && (
           <p className="text-sm text-zinc-300" role="status">
-            Loading friend requests…
+            {t("loadingFriendRequests")}
           </p>
         )}
 
         {friendData?.receivedRequests.length === 0 && (
-          <p className="text-sm text-zinc-300">No pending friend requests.</p>
+          <p className="text-sm text-zinc-300">
+            {t("noPendingRequests")}
+          </p>
         )}
 
         {friendData && friendData.receivedRequests.length > 0 && (
@@ -177,7 +185,7 @@ export default function FriendRequestsPanel({
                 sender?.displayName ||
                 record.displayName?.trim() ||
                 tagId ||
-                "Player";
+                t("unknownPlayer");
               const isBusy = processingUserId !== null;
 
               return (
@@ -205,7 +213,7 @@ export default function FriendRequestsPanel({
                       disabled={isBusy}
                       onClick={() => void handleResponse("accept", record.userId)}
                     >
-                      Accept
+                      {t("accept")}
                     </button>
                     <button
                       type="button"
@@ -213,7 +221,7 @@ export default function FriendRequestsPanel({
                       disabled={isBusy}
                       onClick={() => void handleResponse("reject", record.userId)}
                     >
-                      Reject
+                      {t("reject")}
                     </button>
                   </div>
                 </li>

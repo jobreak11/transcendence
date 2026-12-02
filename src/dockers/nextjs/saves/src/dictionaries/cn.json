@@ -220,6 +220,36 @@
     "completeProfile": "完善个人资料"
   },
 
+  "friends": {
+    "loading": "",
+    "friends": "",
+    "requestSent": "",
+    "friendRequestSent": "",
+    "unableSendFriendRequest": "",
+    "friendRequestAccepted": "",
+    "unableAcceptFriendRequest": "",
+    "friendRequestRejected": "",
+    "unableRejectFriendRequest": "",
+    "pleaseWait": "",
+    "accept": "",
+    "reject": "",
+    "sending": "",
+    "addFriend": "",
+    "unableSendRequest": "",
+    "unableAcceptRequest": "",
+    "unableDeclineRequest": "",
+    "sentYouRequest": "",
+    "accepting": "",
+    "declining": "",
+    "friendRequestSentAnnouncement": "",
+    "friendsAnnouncement": "",
+    "unableLoadFriendRequests": "",
+    "friendRequests": "",
+    "loadingFriendRequests": "",
+    "noPendingRequests": "",
+    "unknownPlayer": ""
+  },
+
   "history": {
     "time": "时间",
     "mode": "模式",

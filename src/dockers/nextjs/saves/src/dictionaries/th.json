@@ -214,6 +214,36 @@
     "completeProfile": "กรอกข้อมูลให้ครบแล้วกดบันทึก"
   },
 
+  "friends": {
+    "loading": "กำลังโหลด...",
+    "friends": "เพื่อน",
+    "requestSent": "ส่งคำขอไปแล้ว",
+    "friendRequestSent": "ส่งคำขอเพิ่มเพื่อนไปแล้ว",
+    "unableSendFriendRequest": "ไม่สามารถส่งคำขอเพิ่มเพื่อนได้",
+    "friendRequestAccepted": "เพิ่มเพื่อนสำเร็จ",
+    "unableAcceptFriendRequest": "ไม่สามารถตอบรับคำขอเพิ่มเพื่อนได้",
+    "friendRequestRejected": "คำขอเพิ่มเพื่อนถูกปฏิเสธ",
+    "unableRejectFriendRequest": "ไม่สามารถปฏิเสธคำขอเพิ่มเพื่อนได้",
+    "pleaseWait": "โปรดรอ…",
+    "accept": "ยอมรับ",
+    "reject": "ปฏิเสธ",
+    "sending": "กำลังส่ง...",
+    "addFriend": "เพิ่มเพื่อน",
+    "unableSendRequest": "ไม่สามารถส่งคำขอได้",
+    "unableAcceptRequest": "ไม่สามารถตอบรับคำขอได้",
+    "unableDeclineRequest": "ไม่สามารถปฏิเสธคำขอได้",
+    "sentYouRequest": "ส่งคำขอเพิ่มเพื่อนถึงคุณ",
+    "accepting": "กำลังยอมรับ...",
+    "declining": "กำลังปฏิเสธ...",
+    "friendRequestSentAnnouncement": "ส่งคำขอเพิ่มเพื่อนไปแล้ว",
+    "friendsAnnouncement": "คุณเป็นเพื่อนกับผู้เล่นคนนี้แล้ว",
+    "unableLoadFriendRequests": "ไม่สามารถโหลดคำขอเพิ่มเพื่อนได้",
+    "friendRequests": "คำขอเพิ่มเพื่อน",
+    "loadingFriendRequests": "กำลังโหลดคำขอเพิ่มเพื่อน...",
+    "noPendingRequests": "ไม่มีคำขอเพิ่มเพื่อนขณะนี้",
+    "unknownPlayer": "ผู้เล่น"
+  },
+
   "history": {
     "time": "เวลา",
     "mode": "โหมด",
