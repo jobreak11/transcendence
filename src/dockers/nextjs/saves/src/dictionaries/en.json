@@ -213,6 +213,36 @@
     "completeProfile": "Complete your profile and select Save."
   },
 
+  "friends": {
+    "loading": "Loading…",
+    "friends": "Friends",
+    "requestSent": "Request sent",
+    "friendRequestSent": "Friend request sent.",
+    "unableSendFriendRequest": "Unable to send friend request.",
+    "friendRequestAccepted": "Friend request accepted.",
+    "unableAcceptFriendRequest": "Unable to accept friend request.",
+    "friendRequestRejected": "Friend request rejected.",
+    "unableRejectFriendRequest": "Unable to reject friend request.",
+    "pleaseWait": "Please wait…",
+    "accept": "Accept",
+    "reject": "Reject",
+    "sending": "Sending…",
+    "addFriend": "Add Friend",
+    "unableSendRequest": "Unable to send request.",
+    "unableAcceptRequest": "Unable to accept request.",
+    "unableDeclineRequest": "Unable to decline request.",
+    "sentYouRequest": "Sent you a friend request",
+    "accepting": "Accepting…",
+    "declining": "Declining…",
+    "friendRequestSentAnnouncement": "Friend request sent.",
+    "friendsAnnouncement": "You are friends with this player.",
+    "unableLoadFriendRequests": "Unable to load friend requests.",
+    "friendRequests": "Friend Requests",
+    "loadingFriendRequests": "Loading friend requests…",
+    "noPendingRequests": "No pending friend requests.",
+    "unknownPlayer": "Player"
+  },
+
   "history": {
     "time": "Time",
     "mode": "Mode",

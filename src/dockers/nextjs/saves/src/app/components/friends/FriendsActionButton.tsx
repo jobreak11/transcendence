@@ -11,6 +11,7 @@ import {
   sendFriendRequest,
   type FriendshipStatus,
 } from "../../../lib/friends-api";
+import { useTranslations } from "next-intl";
 
 type FriendActionButtonProps = {
   targetUserId: string;
@@ -29,6 +30,7 @@ export default function FriendActionButton({
   initialStatus,
   onStatusChange,
 }: FriendActionButtonProps) {
+  const t = useTranslations("friends");
   const [status, setStatus] =
     useState<
       FriendshipStatus | null
@@ -73,13 +75,13 @@ export default function FriendActionButton({
       );
 
       setMessage(
-        "Friend request sent.",
+        t("friendRequestSent"),
       );
     } catch (error) {
       setMessage(
         error instanceof Error
           ? error.message
-          : "Unable to send friend request.",
+          : t("unableSendFriendRequest"),
       );
     } finally {
       setIsLoading(false);
@@ -106,13 +108,13 @@ export default function FriendActionButton({
       updateStatus("FRIENDS");
 
       setMessage(
-        "Friend request accepted.",
+        t("friendRequestAccepted"),
       );
     } catch (error) {
       setMessage(
         error instanceof Error
           ? error.message
-          : "Unable to accept friend request.",
+          : t("unableAcceptFriendRequest"),
       );
     } finally {
       setIsLoading(false);
@@ -139,13 +141,13 @@ export default function FriendActionButton({
       updateStatus("NONE");
 
       setMessage(
-        "Friend request rejected.",
+        t("friendRequestRejected"),
       );
     } catch (error) {
       setMessage(
         error instanceof Error
           ? error.message
-          : "Unable to reject friend request.",
+          : t("unableRejectFriendRequest"),
       );
     } finally {
       setIsLoading(false);
@@ -158,7 +160,7 @@ export default function FriendActionButton({
   if (status === null) {
     return (
       <span className="text-sm text-zinc-400">
-        Loading…
+        {t("loading")}
       </span>
     );
   }
@@ -173,7 +175,7 @@ export default function FriendActionButton({
   if (status === "FRIENDS") {
     return (
       <span className="text-sm text-green-400">
-        Friends
+        {t("friends")}
       </span>
     );
   }
@@ -188,7 +190,7 @@ export default function FriendActionButton({
   ) {
     return (
       <span className="text-sm text-yellow-300">
-        Request sent
+        {t("requestSent")}
       </span>
     );
   }
@@ -211,8 +213,8 @@ export default function FriendActionButton({
             onClick={handleAccept}
           >
             {isLoading
-              ? "Please wait…"
-              : "Accept"}
+              ? t("pleaseWait")
+              : t("accept")}
           </button>
 
           <button
@@ -229,7 +231,7 @@ export default function FriendActionButton({
               disabled:opacity-50
             "
           >
-            Reject
+            {t("reject")}
           </button>
         </div>
 
@@ -255,8 +257,8 @@ export default function FriendActionButton({
         onClick={handleAddFriend}
       >
         {isLoading
-          ? "Sending…"
-          : "Add Friend"}
+          ? t("sending")
+          : t("addFriend")}
       </button>
 
       <p

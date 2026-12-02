@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import {
   acceptFriendRequest,
   rejectFriendRequest,
@@ -19,6 +20,7 @@ export default function FriendRequestButton({
   targetUserId,
   initialStatus = "NONE",
 }: FriendRequestButtonProps) {
+  const t = useTranslations("friends");
   const [relationship, setRelationship] =
     useState<FriendshipStatus>(initialStatus);
   const [pendingAction, setPendingAction] = useState<
@@ -47,7 +49,7 @@ export default function FriendRequestButton({
       setRelationship("OUTGOING_PENDING");
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Unable to send request.",
+        err instanceof Error ? err.message : t("unableSendRequest"),
       );
     } finally {
       setPendingAction("idle");
@@ -67,7 +69,7 @@ export default function FriendRequestButton({
       setRelationship("FRIENDS");
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Unable to accept request.",
+        err instanceof Error ? err.message : t("unableAcceptRequest"),
       );
     } finally {
       setPendingAction("idle");
@@ -87,7 +89,7 @@ export default function FriendRequestButton({
       setRelationship("NONE");
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Unable to decline request.",
+        err instanceof Error ? err.message : t("unableDeclineRequest"),
       );
     } finally {
       setPendingAction("idle");
@@ -102,7 +104,7 @@ export default function FriendRequestButton({
           role="status"
         >
           <span aria-hidden="true">✓</span>
-          <span>Friends</span>
+          <span>{t("friends")}</span>
         </div>
       )}
 
@@ -116,14 +118,14 @@ export default function FriendRequestButton({
             aria-hidden="true"
             className="h-2 w-2 rounded-full bg-amber-400"
           />
-          <span>Request Sent</span>
+          <span>{t("requestSent")}</span>
         </button>
       )}
 
       {relationship === "INCOMING_PENDING" && (
         <div className="flex flex-col items-center gap-2.5">
           <span className="text-xs font-medium text-amber-200/90">
-            Sent you a friend request
+            {t("sentYouRequest")}
           </span>
           <div className="flex items-center gap-2">
             <button
@@ -132,7 +134,7 @@ export default function FriendRequestButton({
               disabled={pendingAction !== "idle"}
               className="rounded-md bg-red-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-600 disabled:cursor-not-allowed disabled:bg-neutral-700 disabled:text-neutral-400"
             >
-              {pendingAction === "accepting" ? "Accepting…" : "Accept"}
+              {pendingAction === "accepting" ? t("accepting") : t("accept")}
             </button>
             <button
               type="button"
@@ -140,7 +142,7 @@ export default function FriendRequestButton({
               disabled={pendingAction !== "idle"}
               className="rounded-md border border-white/15 bg-neutral-800 px-4 py-2 text-sm font-semibold text-neutral-200 transition hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {pendingAction === "rejecting" ? "Declining…" : "Decline"}
+              {pendingAction === "rejecting" ? t("declining") : t("reject")}
             </button>
           </div>
         </div>
@@ -153,15 +155,15 @@ export default function FriendRequestButton({
           disabled={!targetTagId || pendingAction !== "idle"}
           className="rounded-md bg-red-700 px-5 py-2 font-semibold text-white transition hover:bg-red-600 disabled:cursor-not-allowed disabled:bg-neutral-700 disabled:text-neutral-400"
         >
-          {pendingAction === "sending" ? "Sending…" : "Add Friend"}
+          {pendingAction === "sending" ? t("sending") : t("addFriend")}
         </button>
       )}
 
       <span className="sr-only" role="status">
         {relationship === "OUTGOING_PENDING"
-          ? "Friend request sent."
+          ? t("friendRequestSentAnnouncement")
           : relationship === "FRIENDS"
-            ? "You are friends with this player."
+            ? t("friendsAnnouncement")
             : ""}
       </span>
 
