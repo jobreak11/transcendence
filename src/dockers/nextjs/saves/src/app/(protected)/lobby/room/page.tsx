@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useFormatter, useTranslations } from "next-intl";
 import { signOut } from "../../../../lib/auth";
 import type { GetLobbyPublicDto } from "../../../../types/dto";
 import { useMainSocket } from "../../_context/useMainSocket";
@@ -147,11 +148,12 @@ function LobbyRoster({
   onAssignHost: (targetUserId: string) => void;
   isLoading: boolean;
 }) {
+  const t = useTranslations("lobby");
   return (
     <ul className="mx-auto min-h-60 w-full max-w-2xl content-start text-sm sm:text-base">
       {isLoading ? (
         <li className="flex min-h-12 items-center px-2 text-neutral-400">
-          Loading members…
+          {t("loadingMembers")}
         </li>
       ) : names.length > 0 ? names.map((name, index) => {
         const member = profileList[index];
@@ -162,7 +164,7 @@ function LobbyRoster({
           >
             <span
               className={readyNames.includes(name) ? "font-semibold text-emerald-400" : ""}
-              title={readyNames.includes(name) ? "Ready" : undefined}
+              title={readyNames.includes(name) ? t("readyState") : undefined}
             >
               {name}
             </span>
@@ -173,8 +175,8 @@ function LobbyRoster({
                 <Link
                   href={`/profile/${encodeURIComponent(member.tagId)}`}
                   className="ml-2 inline-flex size-8 items-center justify-center rounded-md text-amber-200 transition hover:bg-white/10 hover:text-amber-100"
-                  aria-label={`View ${member.displayName}'s profile`}
-                  title={`View ${member.displayName}'s profile`}
+                  aria-label={t("viewProfile", { name: member.displayName })}
+                  title={t("viewProfile", { name: member.displayName })}
                 >
                   <svg
                     aria-hidden="true"
@@ -206,8 +208,8 @@ function LobbyRoster({
                 <button
                   type="button"
                   className="ml-1 inline-flex size-8 items-center justify-center rounded-md text-amber-200 transition hover:bg-white/10 hover:text-amber-100 disabled:cursor-not-allowed disabled:opacity-50"
-                  aria-label={`Assign host to ${member.displayName}`}
-                  title={`Assign host to ${member.displayName}`}
+                  aria-label={t("assignHost", { name: member.displayName })}
+                  title={t("assignHost", { name: member.displayName })}
                   disabled={isSubmitting}
                   onClick={() => onAssignHost(member.userId)}
                 >
@@ -236,7 +238,7 @@ function LobbyRoster({
         );
       }) : (
         <li className="flex min-h-12 items-center px-2 text-neutral-400">
-          No members yet.
+          {t("noMembersYet")}
         </li>
       )}
     </ul>
@@ -294,6 +296,8 @@ function mergeLobbyChatMessages(
 }
 
 function LobbyChat({ chatRoomId }: { chatRoomId: string }) {
+  const t = useTranslations("lobby");
+  const format = useFormatter();
   const { socket, isConnected, accessToken } = useMainSocket();
   const [messages, setMessages] = useState<LobbyChatMessage[]>([]);
   const [memberNames, setMemberNames] = useState<Record<string, string>>({});
@@ -329,18 +333,18 @@ function LobbyChat({ chatRoomId }: { chatRoomId: string }) {
         if (!response.ok) {
           const message = isRecord(payload) && typeof payload.message === "string"
             ? payload.message
-            : `Could not load lobby chat (${response.status}).`;
+            : t("lobbyChatLoadFailedWithStatus", { status: response.status });
           throw new Error(message);
         }
         if (!Array.isArray(payload)) {
-          throw new Error("The server returned invalid lobby chat history.");
+          throw new Error(t("invalidLobbyChatHistory"));
         }
 
         const history = payload.map((item) =>
           parseLobbyChatMessage(item, chatRoomId),
         );
         if (history.some((message) => message === null)) {
-          throw new Error("The server returned invalid lobby chat history.");
+          throw new Error(t("invalidLobbyChatHistory"));
         }
 
         setMessages((current) =>
@@ -354,14 +358,14 @@ function LobbyChat({ chatRoomId }: { chatRoomId: string }) {
         setChatError(
           loadError instanceof Error
             ? loadError.message
-            : "Could not load lobby chat history.",
+            : t("lobbyChatLoadFailed"),
         );
       }
     }
 
     void loadHistory();
     return () => controller.abort();
-  }, [accessToken, chatRoomId, isConnected]);
+  }, [accessToken, chatRoomId, isConnected, t]);
 
   useEffect(() => {
     if (!socket || !isConnected) return;
@@ -388,10 +392,10 @@ function LobbyChat({ chatRoomId }: { chatRoomId: string }) {
     );
     const payload: unknown = await response.json();
     if (!response.ok) {
-      throw new Error(`Could not load a chat member profile (${response.status}).`);
+      throw new Error(t("chatMemberLoadFailedWithStatus", { status: response.status }));
     }
     if (!isRecord(payload)) {
-      throw new Error("The server returned invalid chat member details.");
+      throw new Error(t("invalidChatMember"));
     }
 
     const profile = isRecord(payload.user_profile) ? payload.user_profile : null;
@@ -405,7 +409,7 @@ function LobbyChat({ chatRoomId }: { chatRoomId: string }) {
         [userId]: displayName || tagId,
       }));
     }
-  }, [accessToken]);
+  }, [accessToken, t]);
 
   useEffect(() => {
     const senderIds = new Set(
@@ -424,11 +428,11 @@ function LobbyChat({ chatRoomId }: { chatRoomId: string }) {
         setChatError(
           profileError instanceof Error
             ? profileError.message
-            : "Could not load a chat member profile.",
+            : t("chatMemberLoadFailed"),
         );
       });
     }
-  }, [loadMemberName, memberNames, messages]);
+  }, [loadMemberName, memberNames, messages, t]);
 
   useEffect(() => {
     if (!messagesRef.current) return;
@@ -448,13 +452,13 @@ function LobbyChat({ chatRoomId }: { chatRoomId: string }) {
       (timeoutError: Error | null, payload: unknown) => {
         setIsSending(false);
         if (timeoutError) {
-          setChatError("The chat server did not respond. Please try again.");
+          setChatError(t("lobbyChatLoadTimeout"));
           return;
         }
 
         const sentMessage = parseLobbyChatMessage(payload, chatRoomId);
         if (!sentMessage) {
-          setChatError("The server returned an invalid chat message.");
+          setChatError(t("invalidLobbyChatMessage"));
           return;
         }
 
@@ -469,25 +473,25 @@ function LobbyChat({ chatRoomId }: { chatRoomId: string }) {
     <div className="flex h-80 min-h-60 flex-col gap-3">
       <div
         ref={messagesRef}
-        aria-label="Lobby chat messages"
+        aria-label={t("lobbyChatMessages")}
         aria-live="polite"
         className="flex-1 space-y-3 overflow-y-auto rounded-md bg-black/30 p-3"
       >
         {messages.length === 0 ? (
           <p className="text-sm text-neutral-400">
-            {isConnected ? "No messages yet. Say hello!" : "Connecting to lobby chat…"}
+            {isConnected ? t("noMessagesSayHello") : t("connectingLobbyChat")}
           </p>
         ) : messages.map((message) => {
           const senderName = message.senderUserId
             ? memberNames[message.senderUserId] || message.senderUserId.slice(0, 8)
-            : "System";
+            : t("system");
 
           return (
             <article key={message.id} className="break-words text-sm">
               <p className="text-xs text-neutral-400">
                 <span className="font-semibold text-amber-200">{senderName}</span>
                 {" · "}
-                {new Date(message.createdAtMs).toLocaleTimeString([], {
+                {format.dateTime(new Date(message.createdAtMs), {
                   hour: "2-digit",
                   minute: "2-digit",
                   second: "2-digit",
@@ -510,19 +514,19 @@ function LobbyChat({ chatRoomId }: { chatRoomId: string }) {
       <form onSubmit={handleSend} className="flex items-center gap-2">
         <input
           ref={inputRef}
-          aria-label="Message lobby members"
+          aria-label={t("messageLobbyMembers")}
           autoComplete="off"
           maxLength={5000}
           value={messageText}
           onChange={(event) => setMessageText(event.target.value)}
           disabled={!isConnected || isSending}
-          placeholder={isConnected ? "Message everyone in the room…" : "Connecting…"}
+          placeholder={isConnected ? t("messageEveryoneInRoom") : t("connecting")}
           className="min-w-0 flex-1 rounded-md border border-white/15 bg-black/40 px-3 py-2 text-sm text-white placeholder:text-neutral-500 focus-visible:outline-2 focus-visible:outline-amber-300 disabled:opacity-50"
         />
         <div className="relative">
           <button
             type="button"
-            aria-label="Choose emoji"
+            aria-label={t("chooseEmoji")}
             aria-expanded={showEmojis}
             onClick={() => setShowEmojis((visible) => !visible)}
             className="rounded-md border border-white/15 px-3 py-2 hover:bg-white/10"
@@ -535,7 +539,7 @@ function LobbyChat({ chatRoomId }: { chatRoomId: string }) {
                 <button
                   key={emoji}
                   type="button"
-                  aria-label={`Add ${emoji}`}
+                  aria-label={t("addEmoji", { emoji })}
                   onClick={() => {
                     setMessageText((current) => current + emoji);
                     setShowEmojis(false);
@@ -554,7 +558,7 @@ function LobbyChat({ chatRoomId }: { chatRoomId: string }) {
           disabled={!messageText.trim() || !isConnected || isSending}
           className="rounded-md bg-amber-500 px-4 py-2 text-sm font-semibold text-neutral-950 hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {isSending ? "Sending…" : "Send"}
+          {isSending ? t("sending") : t("send")}
         </button>
       </form>
     </div>
@@ -562,6 +566,9 @@ function LobbyChat({ chatRoomId }: { chatRoomId: string }) {
 }
 
 function LobbyRoomPageContent() {
+  const t = useTranslations("lobby");
+  const tc = useTranslations("common");
+  const format = useFormatter();
   const router = useRouter();
   const searchParams = useSearchParams();
   const { socket, isConnected, accessToken } = useMainSocket();
@@ -573,7 +580,7 @@ function LobbyRoomPageContent() {
     playerProfileList: [],
     spectatorProfileList: [],
   });
-  const [username, setUsername] = useState("You");
+  const [username, setUsername] = useState(t("you"));
   const [isLoading, setIsLoading] = useState(true);
   const [isMembersLoading, setIsMembersLoading] = useState(true);
   const [error, setError] = useState("");
@@ -610,12 +617,12 @@ function LobbyRoomPageContent() {
         const errorMessage =
           isRecord(body) && typeof body.message === "string"
             ? body.message
-            : `Could not load lobby members (${response.status}).`;
+            : t("unableLoadLobbyMembersWithStatus", { status: response.status });
         throw new Error(errorMessage);
       }
 
       if (!isLobbyMembers(body)) {
-        throw new Error("The server returned an invalid lobby member list.");
+        throw new Error(t("invalidLobbyMembers"));
       }
 
       if (isCurrent()) {
@@ -627,13 +634,13 @@ function LobbyRoomPageContent() {
         setMembersError(
           loadError instanceof Error
             ? loadError.message
-            : "Could not load lobby members.",
+            : t("unableLoadLobbyMembers"),
         );
       }
     } finally {
       if (isCurrent()) setIsMembersLoading(false);
     }
-  }, []);
+  }, [t]);
 
   const refreshLobbyDetails = useCallback(async (
     lobbyId: string,
@@ -659,11 +666,11 @@ function LobbyRoomPageContent() {
         const errorMessage =
           isRecord(body) && typeof body.message === "string"
             ? body.message
-            : `Could not load lobby (${response.status}).`;
+            : t("unableLoadLobbyWithStatus", { status: response.status });
         throw new Error(errorMessage);
       }
       if (!isLobbyResponse(body)) {
-        throw new Error("The server returned invalid lobby details.");
+        throw new Error(t("invalidLobbyDetails"));
       }
 
       if (isCurrent()) {
@@ -675,13 +682,13 @@ function LobbyRoomPageContent() {
         setError(
           loadError instanceof Error
             ? loadError.message
-            : "Could not load lobby details.",
+            : t("unableLoadLobby"),
         );
       }
     } finally {
       if (isCurrent()) setIsLoading(false);
     }
-  }, []);
+  }, [t]);
 
   // โหลดข้อมูลโปรไฟล์ผู้ใช้ (ไม่ต้องรอ LobbyGuard)
   useEffect(() => {
@@ -692,11 +699,11 @@ function LobbyRoomPageContent() {
         const response = await fetch("/api/user/profile", { cache: "no-store" });
         const body: unknown = await response.json().catch(() => null);
         if (!response.ok) {
-          throw new Error(`Could not load your profile (${response.status}).`);
+          throw new Error(t("unableLoadProfileWithStatus", { status: response.status }));
         }
 
         if (!isRecord(body)) {
-          throw new Error("The server returned invalid profile details.");
+          throw new Error(t("invalidProfile"));
         }
 
         const profile = isRecord(body.user_profile) ? body.user_profile : null;
@@ -705,13 +712,13 @@ function LobbyRoomPageContent() {
             ? profile.displayName.trim()
             : "";
         const tagId = typeof body.tagId === "string" ? body.tagId.trim() : "";
-        if (isCurrent) setUsername(displayName || tagId || "You");
+        if (isCurrent) setUsername(displayName || tagId || t("you"));
       } catch (loadError) {
         if (isCurrent) {
           setProfileError(
             loadError instanceof Error
               ? loadError.message
-              : "Could not load your profile.",
+              : t("unableLoadProfile"),
           );
         }
       }
@@ -721,12 +728,12 @@ function LobbyRoomPageContent() {
     return () => {
       isCurrent = false;
     };
-  }, []);
+  }, [t]);
 
   // รอให้ isConnected จาก useMainSocket เป็น true ก่อนเรียก API ที่ติด LobbyGuard
   useEffect(() => {
     if (!lobbyPinId) {
-      setError("A lobby ID is required to view this room.");
+      setError(t("lobbyIdRequired"));
       setIsLoading(false);
       setIsMembersLoading(false);
       return;
@@ -756,7 +763,7 @@ function LobbyRoomPageContent() {
         || typeof event.lobbyPinId !== "string"
         || typeof event.tableSessionId !== "string"
       ) {
-        setActionError("The server sent an invalid game start notification.");
+        setActionError(t("invalidGameStart"));
         return;
       }
       if (event.lobbyPinId !== lobbyPinId) return;
@@ -770,7 +777,7 @@ function LobbyRoomPageContent() {
         || typeof event.userId !== "string"
         || typeof event.isReady !== "boolean"
       ) {
-        setActionError("The server sent an invalid ready status.");
+        setActionError(t("invalidReadyStatus"));
         setIsSubmitting(false);
         return;
       }
@@ -801,7 +808,7 @@ function LobbyRoomPageContent() {
         ].includes(event.status)
         || (event.role !== "PLAYER" && event.role !== "SPECTATOR")
       ) {
-        setActionError("The server sent an invalid lobby member update.");
+        setActionError(t("invalidLobbyMemberUpdate"));
         return;
       }
       if (event.lobbyPinId !== lobbyPinId) return;
@@ -814,7 +821,7 @@ function LobbyRoomPageContent() {
         ? exception
         : isRecord(exception) && typeof exception.message === "string"
           ? exception.message
-          : "The server rejected the ready request.";
+          : t("readyRequestRejected");
       setActionError(message);
       setIsSubmitting(false);
     };
@@ -829,7 +836,7 @@ function LobbyRoomPageContent() {
       socket.off(LobbyEvent.member_notify.to_client.event_name, onMemberChanged);
       socket.off("exception", onSocketException);
     };
-  }, [currentUserId, isConnected, lobbyPinId, refreshLobbyDetails, refreshMembers, router, socket, username]);
+  }, [currentUserId, isConnected, lobbyPinId, refreshLobbyDetails, refreshMembers, router, socket, username, t]);
 
   useEffect(() => {
     if (returnedFromMatch) return;
@@ -841,7 +848,9 @@ function LobbyRoomPageContent() {
   }, [lobby, returnedFromMatch, router]);
 
   const title =
-    lobby?.generalSettings.catchPhrase || (lobbyPinId ? `Lobby ${lobbyPinId}` : "Lobby");
+    lobby?.generalSettings.catchPhrase || (lobbyPinId
+      ? t("lobbyTitleWithId", { id: lobbyPinId })
+      : t("lobbyTitle"));
   const playerCount = lobby?.details.currentPlayerCount ?? 0;
   const spectatorCount = lobby?.details.currentSpectatorCount ?? 0;
   const isHost = Boolean(
@@ -856,7 +865,7 @@ function LobbyRoomPageContent() {
 
   function handleReady() {
     if (!socket || !isConnected || !lobbyPinId) {
-      setActionError("The lobby connection is unavailable. Please try again.");
+      setActionError(t("lobbyConnectionUnavailable"));
       return;
     }
 
@@ -880,7 +889,7 @@ function LobbyRoomPageContent() {
       if (!response.ok) {
         const message = isRecord(body) && typeof body.message === "string"
           ? body.message
-          : `Could not assign lobby host (${response.status}).`;
+          : t("unableAssignLobbyHostWithStatus", { status: response.status });
         throw new Error(message);
       }
 
@@ -892,7 +901,7 @@ function LobbyRoomPageContent() {
       setActionError(
         assignError instanceof Error
           ? assignError.message
-          : "Could not assign lobby host.",
+          : t("unableAssignLobbyHost"),
       );
     } finally {
       setIsSubmitting(false);
@@ -913,14 +922,14 @@ function LobbyRoomPageContent() {
       if (!response.ok) {
         const message = isRecord(body) && typeof body.message === "string"
           ? body.message
-          : `Could not switch lobby role (${response.status}).`;
+          : t("unableSwitchLobbyRoleWithStatus", { status: response.status });
         throw new Error(message);
       }
       if (
         !isRecord(body)
         || (body.role !== "PLAYER" && body.role !== "SPECTATOR")
       ) {
-        throw new Error("The server returned an invalid lobby role.");
+        throw new Error(t("invalidLobbyRole"));
       }
 
       await Promise.all([
@@ -931,7 +940,7 @@ function LobbyRoomPageContent() {
       setActionError(
         swapError instanceof Error
           ? swapError.message
-          : "Could not switch lobby role.",
+          : t("unableSwitchLobbyRole"),
       );
     } finally {
       setIsSubmitting(false);
@@ -952,7 +961,7 @@ function LobbyRoomPageContent() {
       if (!response.ok) {
         const message = isRecord(body) && typeof body.message === "string"
           ? body.message
-          : `Could not start the game (${response.status}).`;
+          : t("unableStartGameWithStatus", { status: response.status });
         throw new Error(message);
       }
       if (
@@ -960,7 +969,7 @@ function LobbyRoomPageContent() {
         || !isRecord(body.details)
         || typeof body.details.gameRoomId !== "string"
       ) {
-        throw new Error("The server did not return a game room ID.");
+        throw new Error(t("missingGameRoomId"));
       }
 
       router.push(`/game?tableSessionId=${encodeURIComponent(body.details.gameRoomId)}`);
@@ -968,7 +977,7 @@ function LobbyRoomPageContent() {
       setActionError(
         startError instanceof Error
           ? startError.message
-          : "Could not start the game.",
+          : t("unableStartGame"),
       );
       setIsSubmitting(false);
     }
@@ -988,7 +997,7 @@ function LobbyRoomPageContent() {
         const body: unknown = await response.json().catch(() => null);
         const message = isRecord(body) && typeof body.message === "string"
           ? body.message
-          : `Could not leave the lobby (${response.status}).`;
+          : t("unableLeaveLobbyWithStatus", { status: response.status });
         throw new Error(message);
       }
 
@@ -997,7 +1006,7 @@ function LobbyRoomPageContent() {
       setActionError(
         leaveError instanceof Error
           ? leaveError.message
-          : "Could not leave the lobby.",
+          : t("unableLeaveLobby"),
       );
       setIsSubmitting(false);
     }
@@ -1008,7 +1017,7 @@ function LobbyRoomPageContent() {
       <header className="border-b border-amber-300/20 bg-black/70 shadow-lg">
         <div className="mx-auto flex min-h-20 max-w-7xl flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3 sm:px-8">
           <h1 className="bg-yellow-400 bg-clip-text text-2xl font-bold text-transparent sm:text-4xl">
-            Lobby
+            {t("lobbyTitle")}
           </h1>
           <p className="max-w-[35vw] break-words bg-yellow-400 bg-clip-text text-lg font-bold text-transparent sm:text-2xl">
             {title}
@@ -1022,7 +1031,7 @@ function LobbyRoomPageContent() {
                 type="submit"
                 className="rounded px-3 py-2 text-sm text-neutral-300 transition hover:bg-white/10 hover:text-red-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
               >
-                Logout
+                {tc("logout")}
               </button>
             </form>
           </div>
@@ -1033,7 +1042,7 @@ function LobbyRoomPageContent() {
       <div className="mx-auto grid w-full max-w-7xl gap-6 px-4 py-6 sm:px-8 sm:py-10">
         {isLoading && (
           <p role="status">
-            {!isConnected ? "Connecting to lobby server…" : "Loading lobby details…"}
+            {!isConnected ? t("connecting") : t("loadingLobbyDetails")}
           </p>
         )}
         {error && (
@@ -1050,7 +1059,10 @@ function LobbyRoomPageContent() {
           <>
             <div className="grid gap-6 lg:grid-cols-2">
               <LobbyPanel
-                title={`Players (${playerCount}/${lobby.gameSettings.maxPlayer})`}
+                title={t("playerCountWithMax", {
+                  count: playerCount,
+                  max: lobby.gameSettings.maxPlayer,
+                })}
               >
                 <LobbyRoster
                   names={members.playerList}
@@ -1066,7 +1078,10 @@ function LobbyRoomPageContent() {
               </LobbyPanel>
 
               <LobbyPanel
-                title={`Spectators (${spectatorCount}/${lobby.gameSettings.maxSpectator})`}
+                title={t("spectatorCountWithMax", {
+                  count: spectatorCount,
+                  max: lobby.gameSettings.maxSpectator,
+                })}
               >
                 <LobbyRoster
                   names={members.spectatorList}
@@ -1087,54 +1102,85 @@ function LobbyRoomPageContent() {
             )}
 
             <div className="grid gap-6 lg:grid-cols-2">
-              <LobbyPanel title="Lobby Chat">
+              <LobbyPanel title={t("lobbyChatTitle")}>
                 <LobbyChat chatRoomId={lobby.details.chatRoomId} />
               </LobbyPanel>
 
               <section className="flex flex-col justify-center gap-6 rounded-lg p-4 sm:p-6">
                 <div>
                   <h2 className="mb-4 text-xl font-bold text-amber-100 sm:text-2xl">
-                    Lobby Details
+                    {t("lobbyDetails")}
                   </h2>
                   <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2 sm:text-base">
                     <div>
-                      <dt className="sr-only">Room ID</dt>
-                      <dd>Room ID: {lobby.details.roomPinId}</dd>
+                      <dt className="sr-only">{t("roomId")}</dt>
+                      <dd>{t("roomId")}: {lobby.details.roomPinId}</dd>
                     </div>
                     <div>
-                      <dt className="sr-only">Status</dt>
-                      <dd>Status: {lobby.details.roomStatus}</dd>
-                    </div>
-                    <div>
-                      <dt className="sr-only">Host</dt>
-                      <dd>Host: {lobby.details.hostDisplayName}</dd>
-                    </div>
-                    <div>
-                      <dt className="sr-only">Room type</dt>
+                      <dt className="sr-only">{t("status")}</dt>
                       <dd>
-                        Room type: {lobby.generalSettings.roomType}
+                        {t("statusLabel", {
+                          status: lobby.details.roomStatus === "WAITING"
+                            ? t("roomStatusWaiting")
+                            : lobby.details.roomStatus === "PLAYING"
+                              ? t("roomStatusPlaying")
+                              : lobby.details.roomStatus === "CLOSED"
+                                ? t("roomStatusClosed")
+                                : t("roomStatusUnknown"),
+                        })}
                       </dd>
                     </div>
                     <div>
-                      <dt className="sr-only">Format</dt>
-                      <dd>Format: {lobby.gameSettings.format}</dd>
+                      <dt className="sr-only">{t("host")}</dt>
+                      <dd>{t("hostLabel", { host: lobby.details.hostDisplayName })}</dd>
                     </div>
                     <div>
-                      <dt className="sr-only">Starting chips</dt>
-                      <dd>Starting chips: {lobby.gameSettings.startingChips}</dd>
-                    </div>
-                    <div>
-                      <dt className="sr-only">Big blind</dt>
-                      <dd>Big blind: {lobby.gameSettings.bigBlind}</dd>
-                    </div>
-                    <div>
-                      <dt className="sr-only">Ante</dt>
-                      <dd>Ante: {lobby.gameSettings.ante ?? "None"}</dd>
-                    </div>
-                    <div>
-                      <dt className="sr-only">Created</dt>
+                      <dt className="sr-only">{t("roomType")}</dt>
                       <dd>
-                        Created: {new Date(lobby.details.createdAt).toLocaleString()}
+                        {t("roomTypeLabel", {
+                          type: lobby.generalSettings.roomType === "RANKED"
+                            ? t("rankMode")
+                            : lobby.generalSettings.roomType === "TOURNAMENT"
+                              ? t("tournament")
+                              : t("casual"),
+                        })}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="sr-only">{t("format")}</dt>
+                      <dd>{t("formatLabel", {
+                        format: lobby.gameSettings.format === "BEGINNER"
+                          ? t("beginner")
+                          : lobby.gameSettings.format === "PRO"
+                            ? t("pro")
+                            : lobby.gameSettings.format === "TURBO"
+                              ? t("turbo")
+                              : lobby.gameSettings.format,
+                      })}</dd>
+                    </div>
+                    <div>
+                      <dt className="sr-only">{t("startingChips")}</dt>
+                      <dd>{t("startingChipsLabel", { amount: lobby.gameSettings.startingChips })}</dd>
+                    </div>
+                    <div>
+                      <dt className="sr-only">{t("bigBlind")}</dt>
+                      <dd>{t("bigBlindLabel", { amount: lobby.gameSettings.bigBlind })}</dd>
+                    </div>
+                    <div>
+                      <dt className="sr-only">{t("ante")}</dt>
+                      <dd>{t("anteLabel", {
+                        amount: lobby.gameSettings.ante ?? t("anteNone"),
+                      })}</dd>
+                    </div>
+                    <div>
+                      <dt className="sr-only">{t("created")}</dt>
+                      <dd>
+                        {t("createdAt", {
+                          date: format.dateTime(new Date(lobby.details.createdAt), {
+                            dateStyle: "medium",
+                            timeStyle: "short",
+                          }),
+                        })}
                       </dd>
                     </div>
                   </dl>
@@ -1153,8 +1199,8 @@ function LobbyRoomPageContent() {
                     className="rounded bg-amber-500 px-5 py-2 font-semibold text-neutral-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                   >
                     {isSubmitting
-                      ? (isHost ? "Starting…" : "Updating…")
-                      : (isHost ? "Start" : (isReady ? "Unready" : "Ready"))}
+                      ? (isHost ? t("starting") : t("updating"))
+                      : (isHost ? t("start") : (isReady ? t("unready") : t("ready")))}
                   </button>
                   <button
                     type="button"
@@ -1162,7 +1208,7 @@ function LobbyRoomPageContent() {
                     disabled={isSubmitting || !isWaiting || isMembersLoading || !isConnected}
                     className="rounded border border-amber-300/60 px-5 py-2 font-semibold text-amber-100 transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                   >
-                    {isSubmitting ? "Updating…" : " Swap ⇄"}
+                    {isSubmitting ? t("updating") : t("swap")}
                   </button>
                   {actionError && (
                     <p className="text-right text-sm text-amber-200" role="alert">
@@ -1175,7 +1221,7 @@ function LobbyRoomPageContent() {
                     disabled={isSubmitting || !isConnected}
                     className="rounded bg-red-700 px-5 py-2 font-semibold text-white transition hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
                   >
-                    {isSubmitting ? "Please wait…" : "Leave"}
+                    {isSubmitting ? t("pleaseWait") : t("leave")}
                   </button>
                 </div>
               </section>

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { JoinRole, Room } from "../../../lib/types";
+import { useTranslations } from "next-intl";
 
 type PasswordDialogProps = {
   room: Room;
@@ -21,6 +22,7 @@ export default function PasswordDialog({
   onEnter,
 }: PasswordDialogProps) {
   const [password, setPassword] = useState("");
+  const t = useTranslations();
 
   return (
     <div
@@ -39,13 +41,16 @@ export default function PasswordDialog({
         onMouseDown={(event) => event.stopPropagation()}
       >
         <strong id="password-heading">
-          This Room Requires A Password To Enter
+          {t("lobby.passwordPrompt")}
         </strong>
         <p className="text-[0.7em]">
-          {room.host} · {role}
+          {room.host} ·{" "}
+          {role === "spectator"
+            ? t("lobby.spectatorRole")
+            : t("lobby.playerRole")}
         </p>
         <div className="mt-4 flex items-center justify-center gap-3 max-[520px]:flex-col max-[520px]:items-stretch">
-          <label htmlFor="password">Password:</label>
+          <label htmlFor="password">{t("lobby.passwordLabel")}</label>
           <input
             id="password"
             type="password"
@@ -61,7 +66,7 @@ export default function PasswordDialog({
             className="inline-flex cursor-pointer items-center justify-center rounded-lg border-0 bg-red-600 px-2.5 py-2 text-[clamp(14px,calc(6px+2vw),20px)] font-bold text-white hover:bg-red-700 focus-visible:bg-red-700"
             type="submit"
           >
-            {isSubmitting ? "Joining…" : "Enter"}
+            {isSubmitting ? t("lobby.joining") : t("lobby.enter")}
           </button>
         </div>
         {error && (
@@ -75,7 +80,7 @@ export default function PasswordDialog({
           disabled={isSubmitting}
           onClick={onClose}
         >
-          Cancel
+          {t("lobby.cancel")}
         </button>
       </form>
     </div>

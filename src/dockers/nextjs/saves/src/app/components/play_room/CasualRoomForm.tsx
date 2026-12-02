@@ -12,10 +12,7 @@ import type {
 import type {
   LobbyUserCreateDto,
 } from "../../../types/dto";
-
-import {
-  useLanguage,
-} from "../language/LanguageProvider";
+import { useTranslations } from "next-intl";
 
 const inputStyles = `
   max-w-full rounded-md border border-[#666]
@@ -36,17 +33,6 @@ const GAME_FORMATS = [
 
 type GameFormat =
   (typeof GAME_FORMATS)[number];
-
-/*
- * These are the visible dropdown labels.
- * They intentionally remain in English.
- */
-const FORMAT_LABELS:
-  Record<GameFormat, string> = {
-    BEGINNER: "Beginner",
-    PRO: "Pro",
-    TURBO: "Turbo",
-  };
 
 type LobbyFormatSettings = {
   format: GameFormat;
@@ -119,8 +105,12 @@ export default function CasualRoomForm({
   onCreated,
 }: CasualRoomFormProps) {
  
-  const { dictionary } =
-    useLanguage();
+  const t = useTranslations();
+  const formatLabels: Record<GameFormat, string> = {
+    BEGINNER: t("lobby.beginner"),
+    PRO: t("lobby.pro"),
+    TURBO: t("lobby.turbo"),
+  };
 
   const [isPrivate, setIsPrivate] =
     useState(false);
@@ -301,8 +291,7 @@ export default function CasualRoomForm({
             typeof body.message ===
               "string"
               ? body.message
-              : dictionary.lobby
-                  .createLobbyFailed;
+              : t("lobby.createLobbyFailed");
 
           throw new Error(
             errorMessage,
@@ -324,8 +313,7 @@ export default function CasualRoomForm({
             .roomPinId !== "string"
         ) {
           throw new Error(
-            dictionary.lobby
-              .missingLobbyId,
+            t("lobby.missingLobbyId"),
           );
         }
 
@@ -336,8 +324,7 @@ export default function CasualRoomForm({
         setMessage(
           error instanceof Error
             ? error.message
-            : dictionary.lobby
-                .createLobbyFailed,
+            : t("lobby.createLobbyFailed"),
         );
       } finally {
         setIsSubmitting(false);
@@ -356,11 +343,9 @@ export default function CasualRoomForm({
 
   const formatErrorMessage =
     formatsError === "invalid"
-      ? dictionary.lobby
-          .invalidFormatSettings
+      ? t("lobby.invalidFormatSettings")
       : formatsError === "load"
-        ? dictionary.lobby
-            .loadFormatsFailed
+        ? t("lobby.loadFormatsFailed")
         : "";
 
   return (
@@ -371,8 +356,7 @@ export default function CasualRoomForm({
       <label className="flex w-full items-center gap-3 max-[800px]:flex-wrap">
         <span>
           {
-            dictionary.lobby
-              .catchphrase
+            t("lobby.catchphrase")
           }
           :
         </span>
@@ -397,13 +381,12 @@ export default function CasualRoomForm({
             }
             className="accent-red-600"
           />{" "}
-          {dictionary.lobby.private}
+          {t("lobby.private")}
         </label>
 
         <label>
           {
-            dictionary.lobby
-              .password
+            t("lobby.password")
           }
           :{" "}
 
@@ -421,7 +404,7 @@ export default function CasualRoomForm({
 
       <RangeControl
         label={
-          dictionary.lobby.maxPlayer
+          t("lobby.maxPlayer")
         }
         value={maxPlayers}
         min={2}
@@ -431,8 +414,7 @@ export default function CasualRoomForm({
 
       <RangeControl
         label={
-          dictionary.lobby
-            .maxSpectator
+          t("lobby.maxSpectator")
         }
         value={maxSpectators}
         min={0}
@@ -444,7 +426,7 @@ export default function CasualRoomForm({
 
       <div className="flex w-full items-center gap-3 max-[800px]:flex-wrap">
         <label htmlFor="game-format">
-          {dictionary.lobby.format}:
+          {t("lobby.format")}:
         </label>
 
         {formats ? (
@@ -479,7 +461,7 @@ export default function CasualRoomForm({
                     }
                   >
                     {
-                      FORMAT_LABELS[
+                      formatLabels[
                         item.format
                       ]
                     }
@@ -491,8 +473,7 @@ export default function CasualRoomForm({
             <div className="flex gap-5 text-sm text-[#ddd] max-[520px]:flex-wrap">
               <span>
                 {
-                  dictionary.lobby
-                    .startingStack
+                  t("lobby.startingStack")
                 }
                 :{" "}
                 {
@@ -503,8 +484,7 @@ export default function CasualRoomForm({
 
               <span>
                 {
-                  dictionary.lobby
-                    .bigBlind
+                  t("lobby.bigBlind")
                 }
                 :{" "}
                 {
@@ -524,8 +504,7 @@ export default function CasualRoomForm({
             }
           >
             {formatErrorMessage ||
-              dictionary.lobby
-                .loadingFormats}
+              t("lobby.loadingFormats")}
           </span>
         )}
       </div>
@@ -552,10 +531,8 @@ export default function CasualRoomForm({
           className="inline-flex cursor-pointer items-center justify-center rounded-lg border-0 bg-red-600 px-2.5 py-2 text-[clamp(18px,calc(16px+2vw),24px)] font-bold text-white hover:bg-red-700 focus-visible:bg-red-700 disabled:cursor-not-allowed disabled:bg-red-900"
         >
           {isSubmitting
-            ? dictionary.lobby
-                .creating
-            : dictionary.lobby
-                .createRoom}
+            ? t("lobby.creating")
+            : t("lobby.createRoom")}
         </button>
       </div>
     </form>

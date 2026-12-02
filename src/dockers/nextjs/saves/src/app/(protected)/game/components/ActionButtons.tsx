@@ -1,15 +1,12 @@
 import { useState } from "react";
-import type enDictionary from "../../../../dictionaries/en.json";
+import { useTranslations } from "next-intl";
 
 type PokerAction = "FOLD" | "CHECK" | "CALL" | "RAISE";
-export type GameLanguage = "en" | "th" | "cn";
-export type GameDictionary = typeof enDictionary.game;
 
 interface ActionButtonsProps {
   disabled: boolean;
   callAmount: number;
   stack: number;
-  dictionary: GameDictionary;
   onAction: (action: PokerAction, amount?: number) => void;
 }
 
@@ -17,9 +14,9 @@ export default function ActionButtons({
   disabled,
   callAmount,
   stack,
-  dictionary,
   onAction,
 }: ActionButtonsProps) {
+  const t = useTranslations("game");
   const [showRaiseOptions, setShowRaiseOptions] = useState(false);
   const [raiseAmount, setRaiseAmount] = useState(() =>
     String(Math.min(100, Math.max(stack, 1))),
@@ -56,7 +53,7 @@ export default function ActionButtons({
         <div className="flex w-[min(90vw,25rem)] flex-col gap-3 rounded-xl border border-blue-300/30 bg-neutral-950 p-4 shadow-xl">
           <div className="flex flex-col gap-2 text-sm text-white">
             <div className="flex items-center justify-between gap-4">
-              <label htmlFor="raise-amount">{dictionary.additionalChips}</label>
+              <label htmlFor="raise-amount">{t("additionalChips")}</label>
               <input
                 id="raise-amount"
                 type="number"
@@ -77,7 +74,7 @@ export default function ActionButtons({
               value={selectedRaiseAmount}
               onChange={(event) => setRaiseAmount(event.target.value)}
               disabled={disabled || stack < 1}
-              aria-label={dictionary.additionalChips}
+              aria-label={t("additionalChips")}
               className="w-full accent-amber-400 disabled:opacity-50"
             />
           </div>
@@ -88,7 +85,7 @@ export default function ActionButtons({
               disabled={disabled || !isRaiseAmountValid}
               className="flex-1 rounded bg-amber-500 py-2 font-extrabold uppercase text-neutral-950 transition-colors hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {dictionary.confirmRaise}
+              {t("confirmRaise")}
             </button>
             <button
               type="button"
@@ -96,7 +93,7 @@ export default function ActionButtons({
               disabled={disabled || stack < 1}
               className="flex-1 rounded border border-red-400 bg-red-700 py-2 font-extrabold uppercase text-white transition-colors hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {dictionary.allIn}
+              {t("allIn")}
             </button>
           </div>
         </div>
@@ -109,7 +106,7 @@ export default function ActionButtons({
           disabled={disabled}
           className="px-[2.2vw] py-[1.2vh] text-[1.2vw] bg-red-500 font-bold uppercase text-white transition-all hover:bg-red-300 hover:text-black disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {dictionary.fold}
+          {t("fold")}
         </button>
 
         <button
@@ -119,8 +116,8 @@ export default function ActionButtons({
           className="px-[2.2vw] py-[1.2vh] text-[1.2vw] bg-green-700 font-bold uppercase text-white transition-all hover:bg-green-400 hover:text-black disabled:cursor-not-allowed disabled:opacity-50"
         >
           {callAmount > 0
-            ? `${dictionary.call} ${callAmount}`
-            : dictionary.check}
+            ? `${t("call")} ${callAmount}`
+            : t("check")}
         </button>
 
         <button
@@ -129,10 +126,10 @@ export default function ActionButtons({
           disabled={disabled}
           className="px-[2.2vw] py-[1.2vh] text-[1.2vw] bg-blue-600 font-bold uppercase text-white transition-all hover:bg-sky-400 hover:text-black disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {showRaiseOptions ? dictionary.cancelRaise : dictionary.raise}
+          {showRaiseOptions ? t("cancelRaise") : t("raise")}
         </button>
       </div>
-      {!disabled && <p className="text-xs text-white/70">{dictionary.yourTurn}</p>}
+      {!disabled && <p className="text-xs text-white/70">{t("yourTurn")}</p>}
     </div>
   );
 }

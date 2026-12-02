@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { SyntheticEvent } from "react";
 import { getErrorMessage } from "./tournament-utils";
+import { useFormatter, useTranslations } from "next-intl";
 
 type TournamentStatus =
   | "OPEN"
@@ -51,38 +52,58 @@ type TournamentDetail = Omit<TournamentSummary, "hostUsername"> & {
 };
 
 export default function TournamentMode() {
+  const t = useTranslations();
   const [tournaments, setTournaments] = useState<TournamentSummary[]>([]);
   const [error, setError] = useState("");
 
   const loadTournaments = useCallback(async () => {
     const response = await fetch("/api/tournament", { cache: "no-store" });
-    if (!response.ok) throw new Error(await getErrorMessage(response));
+    if (!response.ok) {
+      throw new Error(
+        await getErrorMessage(
+          response,
+          t("tournament.requestFailedWithStatus", {
+            status: response.status,
+          }),
+        ),
+      );
+    }
     const result: unknown = await response.json();
-    if (!Array.isArray(result)) throw new Error("The server returned an invalid tournament list.");
+    if (!Array.isArray(result)) {
+      throw new Error(t("tournament.tournamentInvalidList"));
+    }
     setError("");
     setTournaments(result as TournamentSummary[]);
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void loadTournaments().catch((loadError: unknown) => {
-      setError(loadError instanceof Error ? loadError.message : "Could not load tournaments.");
+      setError(
+        loadError instanceof Error
+          ? loadError.message
+          : t("tournament.couldNotLoadTournaments"),
+      );
     });
-  }, [loadTournaments]);
+  }, [loadTournaments, t]);
 
   useEffect(() => {
     const intervalId = window.setInterval(() => {
       void loadTournaments().catch((loadError: unknown) => {
-        setError(loadError instanceof Error ? loadError.message : "Could not refresh tournaments.");
+        setError(
+          loadError instanceof Error
+            ? loadError.message
+            : t("tournament.couldNotRefreshTournaments"),
+        );
       });
     }, 5_000);
     return () => window.clearInterval(intervalId);
-  }, [loadTournaments]);
+  }, [loadTournaments, t]);
 
   return (
     <section className="flex flex-col">
       <div className="mt-[3vh] flex h-fit w-[90vw] flex-col self-center gap-5 bg-[rgba(42,42,42,0.75)] p-[2%] max-[800px]:w-[94vw] max-[800px]:p-[3%]">
         {tournaments.length === 0 ? (
-          <p>No tournaments yet.</p>
+          <p>{t("tournament.noTournamentsYet")}</p>
         ) : (
           tournaments.map((tournament) => (
             <TournamentCard
@@ -111,6 +132,8 @@ function TournamentCard({
   const [isLoadingDetail, setIsLoadingDetail] = useState(false);
   const [isLoadingAction, setIsLoadingAction] = useState(false);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
+  const t = useTranslations();
+  const formatter = useFormatter();
   const registrationHasEnded = tournament.status !== "OPEN"
     || Date.parse(tournament.registrationEndsAt) <= Date.now();
 
@@ -118,9 +141,18 @@ function TournamentCard({
     const response = await fetch(`/api/tournament/${encodeURIComponent(tournament.id)}`, {
       cache: "no-store",
     });
-    if (!response.ok) throw new Error(await getErrorMessage(response));
+    if (!response.ok) {
+      throw new Error(
+        await getErrorMessage(
+          response,
+          t("tournament.requestFailedWithStatus", {
+            status: response.status,
+          }),
+        ),
+      );
+    }
     setDetail(await response.json() as TournamentDetail);
-  }, [tournament.id]);
+  }, [t, tournament.id]);
 
   useEffect(() => {
     if (
@@ -133,10 +165,14 @@ function TournamentCard({
     setError("");
     void loadDetail()
       .catch((loadError: unknown) => {
-        setError(loadError instanceof Error ? loadError.message : "Could not load tournament details.");
+        setError(
+          loadError instanceof Error
+            ? loadError.message
+            : t("tournament.couldNotLoadTournamentDetails"),
+        );
       })
       .finally(() => setIsLoadingDetail(false));
-  }, [loadDetail, registrationHasEnded, tournament.isHost, tournament.isRegistered]);
+  }, [loadDetail, registrationHasEnded, t, tournament.isHost, tournament.isRegistered]);
 
   const handleDetailsToggle = (event: SyntheticEvent<HTMLDetailsElement>) => {
     const isOpen = event.currentTarget.open;
@@ -146,7 +182,11 @@ function TournamentCard({
     setError("");
     void loadDetail()
       .catch((loadError: unknown) => {
-        setError(loadError instanceof Error ? loadError.message : "Could not load tournament details.");
+        setError(
+          loadError instanceof Error
+            ? loadError.message
+            : t("tournament.couldNotLoadTournamentDetails"),
+        );
       })
       .finally(() => setIsLoadingDetail(false));
   };
@@ -163,12 +203,25 @@ function TournamentCard({
       const response = await fetch(`/api/tournament/${encodeURIComponent(tournament.id)}${path}`, {
         method,
       });
-      if (!response.ok) throw new Error(await getErrorMessage(response));
+        if (!response.ok) {
+          throw new Error(
+            await getErrorMessage(
+              response,
+              t("tournament.requestFailedWithStatus", {
+                status: response.status,
+              }),
+            ),
+          );
+        }
       setMessage(successMessage);
       await onUpdated();
       if (detail) await loadDetail();
     } catch (actionError) {
-      setError(actionError instanceof Error ? actionError.message : "Tournament action failed.");
+      setError(
+        actionError instanceof Error
+          ? actionError.message
+          : t("tournament.tournamentActionFailed"),
+      );
     } finally {
       setIsLoadingAction(false);
     }
@@ -181,14 +234,11 @@ function TournamentCard({
   const registered = tournament.maxParticipants === null
     ? String(tournament.participantCount)
     : `${tournament.participantCount}/${tournament.maxParticipants}`;
-  const competeAt = detail?.rounds
-    .flatMap((round) => round.groups.map((group) => group.startAt))
-    .sort((left, right) => Date.parse(left) - Date.parse(right))[0];
-  const competeDate = competeAt
-    ? new Date(competeAt).toLocaleString()
-    : detail
-      ? "Not scheduled"
-      : "Open Details to check schedule";
+  const statusText = t(tournamentStatusKey(tournament.status));
+  const registrationEndsText = formatter.dateTime(
+    new Date(tournament.registrationEndsAt),
+    { dateStyle: "medium", timeStyle: "short" },
+  );
 
   return (
     <article className="border-b border-[#aaa] px-[1%] pt-[1%] pb-[2%]">
@@ -196,43 +246,71 @@ function TournamentCard({
         {tournament.name}
       </h2>
       <div className="mx-auto w-fit max-w-full leading-normal">
-        <div>Status: {tournament.status}</div>
-        <div>Registry Date end at: {new Date(tournament.registrationEndsAt).toLocaleString()}</div>
+        <div>{t("tournament.statusLabel", { status: statusText })}</div>
+        <div>
+          {t("tournament.registrationEndsLabel", {
+            date: registrationEndsText,
+          })}
+        </div>
         <div className="flex items-center gap-6 pt-[2%] text-[clamp(11px,calc(6px+2vw),20px)] whitespace-nowrap max-[800px]:flex-wrap max-[800px]:whitespace-normal">
-          <span>Host: {tournament.hostUsername}</span>
-          <span>Registered: {registered}</span>
+          <span>
+            {t("tournament.hostLabel", { host: tournament.hostUsername })}
+          </span>
+          <span>
+            {t("tournament.registeredCount", { count: registered })}
+          </span>
           {registrationOpen && !isFull && !tournament.isRegistered && (
             <button
               className="inline-flex cursor-pointer items-center justify-center rounded-lg border-0 bg-red-600 px-2.5 py-2 text-[clamp(14px,calc(6px+2vw),20px)] font-bold text-white hover:bg-red-700 focus-visible:bg-red-700 disabled:opacity-50"
               type="button"
-              onClick={() => performAction("/register", "POST", "Registered for the tournament.")}
+              onClick={() =>
+                performAction(
+                  "/register",
+                  "POST",
+                  t("tournament.registrationSuccess"),
+                )
+              }
               disabled={isLoadingAction}
             >
-              Register
+              {t("tournament.register")}
             </button>
           )}
           {registrationOpen && tournament.isRegistered && (
             <button
               className="inline-flex cursor-pointer items-center justify-center rounded-lg border-0 bg-gray-700 px-2.5 py-2 font-bold text-white disabled:opacity-50"
               type="button"
-              onClick={() => performAction("/register", "DELETE", "Registration cancelled.")}
+              onClick={() =>
+                performAction(
+                  "/register",
+                  "DELETE",
+                  t("tournament.unregistrationSuccess"),
+                )
+              }
               disabled={isLoadingAction}
             >
-              Unregister
+              {t("tournament.unregister")}
             </button>
           )}
           {registrationOpen && tournament.isHost && (
             <button
               className="inline-flex cursor-pointer items-center justify-center rounded-lg border-0 bg-amber-700 px-2.5 py-2 font-bold text-white disabled:opacity-50"
               type="button"
-              onClick={() => performAction("/close-registration", "POST", "Registration closed. Tables are being prepared.")}
+              onClick={() =>
+                performAction(
+                  "/close-registration",
+                  "POST",
+                  t("tournament.registrationClosedSuccess"),
+                )
+              }
               disabled={isLoadingAction}
             >
-              Close registration
+              {t("tournament.closeRegistration")}
             </button>
           )}
           {registrationOpen && isFull && (
-            <span className="rounded bg-gray-800 px-3 py-2">Tournament is full</span>
+            <span className="rounded bg-gray-800 px-3 py-2">
+              {t("tournament.tournamentFull")}
+            </span>
           )}
         </div>
       </div>
@@ -241,23 +319,27 @@ function TournamentCard({
         className="text-[clamp(11px,calc(6px+2vw),18px)]"
         onToggle={handleDetailsToggle}
       >
-        <summary className="cursor-pointer text-right">Details</summary>
+        <summary className="cursor-pointer text-right">
+          {t("tournament.details")}
+        </summary>
         <div className="mx-auto w-[90%] bg-[rgba(15,15,15,0.7)] p-6 text-justify leading-normal max-[800px]:w-full max-[800px]:p-4">
           <DetailList
-            title="Requirements"
+            title={t("tournament.requirements")}
             items={tournament.requirements.length ? tournament.requirements : ["-"]}
           />
           <DetailList
-            title="Prize Pools"
+            title={t("tournament.prizePools")}
             items={tournament.prizePools.length ? tournament.prizePools : ["-"]}
           />
-          {isLoadingDetail && <p>Loading tournament details...</p>}
+          {isLoadingDetail && (
+            <p>{t("tournament.loadingTournamentDetails")}</p>
+          )}
           {detail?.currentLobbyPinId && (
             <Link
               href={`/game?tableSessionId=${encodeURIComponent(detail.currentLobbyPinId)}`}
               className="my-3 inline-flex rounded bg-emerald-700 px-3 py-2 font-bold"
             >
-              Enter my table
+              {t("tournament.enterMyTable")}
             </Link>
           )}
           {detail && <TournamentRounds rounds={detail.rounds} />}
@@ -283,26 +365,45 @@ function DetailList({ title, items }: { title: string; items: string[] }) {
 }
 
 function TournamentRounds({ rounds }: { rounds: TournamentDetail["rounds"] }) {
+  const t = useTranslations();
+  const formatter = useFormatter();
   if (rounds.length === 0) {
-    return <p className="mt-3 text-white/70">No rounds scheduled yet.</p>;
+    return (
+      <p className="mt-3 text-white/70">
+        {t("tournament.noRoundsScheduled")}
+      </p>
+    );
   }
 
   return (
     <div className="mt-4 flex flex-col gap-4">
-      <h3 className="text-xl font-bold">Bracket</h3>
+      <h3 className="text-xl font-bold">{t("tournament.bracket")}</h3>
       {rounds.map((round) => {
         const isFinalRound = round.groups.length === 1;
         return (
           <section key={round.id} className="rounded border border-white/20 p-3">
-            <h4 className="font-bold">Round {round.roundNumber} · {round.status}</h4>
+            <h4 className="font-bold">
+              {t("tournament.roundLabel", {
+                number: round.roundNumber,
+                status: t(tournamentStatusKey(round.status)),
+              })}
+            </h4>
             <div className="mt-2 grid gap-3 sm:grid-cols-2">
               {round.groups.map((group) => (
                 <div key={group.id} className="rounded bg-black/30 p-3">
                   <h5 className="font-semibold">
-                    Table {group.groupNumber} · {group.status}
+                    {t("tournament.tableLabel", {
+                      number: group.groupNumber,
+                      status: t(tournamentStatusKey(group.status)),
+                    })}
                   </h5>
                   <p className="text-sm text-white/70">
-                    Starts {new Date(group.startAt).toLocaleString()}
+                    {t("tournament.startsAtLabel", {
+                      date: formatter.dateTime(new Date(group.startAt), {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      }),
+                    })}
                   </p>
                   <ol className="mt-2 list-inside list-decimal">
                     {group.players
@@ -312,11 +413,17 @@ function TournamentRounds({ rounds }: { rounds: TournamentDetail["rounds"] }) {
                         <li key={player.userId}>
                           {player.username}
                           {isFinalRound && player.place !== null && (
-                            <span> · place {player.place}</span>
+                            <span>
+                              {t("tournament.placeLabel", {
+                                place: player.place,
+                              })}
+                            </span>
                           )}
                           {!isFinalRound && group.status === "COMPLETED" && (
                             <span>
-                              {player.qualified ? " · qualified" : " · disqualified"}
+                              {player.qualified
+                                ? t("tournament.qualifiedLabel")
+                                : t("tournament.disqualifiedLabel")}
                             </span>
                           )}
                         </li>
@@ -330,4 +437,31 @@ function TournamentRounds({ rounds }: { rounds: TournamentDetail["rounds"] }) {
       })}
     </div>
   );
+}
+
+type TournamentStatusKey =
+  | "tournament.statusOpen"
+  | "tournament.statusSeeding"
+  | "tournament.statusInProgress"
+  | "tournament.statusCompleted"
+  | "tournament.statusCancelled"
+  | "tournament.statusUnknown";
+
+function tournamentStatusKey(
+  status: TournamentStatus | "IN_PROGRESS",
+): TournamentStatusKey {
+  switch (status) {
+    case "OPEN":
+      return "tournament.statusOpen";
+    case "SEEDING":
+      return "tournament.statusSeeding";
+    case "IN_PROGRESS":
+      return "tournament.statusInProgress";
+    case "COMPLETED":
+      return "tournament.statusCompleted";
+    case "CANCELLED":
+      return "tournament.statusCancelled";
+    default:
+      return "tournament.statusUnknown";
+  }
 }

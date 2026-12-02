@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useFormatter, useTranslations } from "next-intl";
 import type { Socket } from "socket.io-client";
 import {
   GameChatEvent,
@@ -46,6 +47,8 @@ export default function GameChat({
   tableSessionId,
   playerNames,
 }: GameChatProps) {
+  const t = useTranslations("game");
+  const format = useFormatter();
   const [messages, setMessages] = useState<GameChatMessage[]>([]);
   const [messageText, setMessageText] = useState("");
   const [error, setError] = useState("");
@@ -74,7 +77,7 @@ export default function GameChat({
       (timeoutError: Error | null, response: unknown) => {
         if (!active) return;
         if (timeoutError) {
-          setError("The server did not respond while loading game chat history.");
+          setError(t("gameChatLoadTimeout"));
           return;
         }
         if (
@@ -83,36 +86,23 @@ export default function GameChat({
           || !("ok" in response)
           || typeof response.ok !== "boolean"
         ) {
-          setError("Could not load game chat history.");
+          setError(t("gameChatLoadFailed"));
           return;
         }
         if (!response.ok) {
           setError(
             "message" in response && typeof response.message === "string"
               ? response.message
-              : "Could not load game chat history.",
+              : t("gameChatLoadFailed"),
           );
           return;
         }
-        // if (!("messages" in response) || !Array.isArray(response.messages)) {
-        //   setError("The server returned invalid game chat history.");
-        //   return;
-        // }
-        // if (!response.messages.every(isGameChatMessage)) {
-        //   setError("The server returned invalid game chat history.");
-        //   return;
-        // }
-        // setMessages((current) => mergeMessages(
-        //   current,
-        //   response.messages.filter((message) => message.tableSessionId === tableSessionId),
-        // ));
-        // setError("");
         if (!("messages" in response) || !Array.isArray(response.messages)) {
-          setError("The server returned invalid game chat history.");
+          setError(t("invalidGameChatHistory"));
           return;
         }
         if (!response.messages.every(isGameChatMessage)) {
-          setError("The server returned invalid game chat history.");
+          setError(t("invalidGameChatHistory"));
           return;
         }
 
@@ -129,7 +119,7 @@ export default function GameChat({
       active = false;
       socket.off(GameChatEvent.message.to_client.event_name, handleMessage);
     };
-  }, [isConnected, socket, tableSessionId]);
+  }, [isConnected, socket, tableSessionId, t]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -153,7 +143,7 @@ export default function GameChat({
       (timeoutError: Error | null, response: unknown) => {
         setIsSending(false);
         if (timeoutError) {
-          setError("The server did not respond while sending your message.");
+          setError(t("gameChatSendTimeout"));
           return;
         }
         if (
@@ -162,14 +152,14 @@ export default function GameChat({
           || !("ok" in response)
           || typeof response.ok !== "boolean"
         ) {
-          setError("The server returned an invalid game chat response.");
+          setError(t("invalidGameChatResponse"));
           return;
         }
         if (!response.ok) {
           setError(
             "message" in response && typeof response.message === "string"
               ? response.message
-              : "Could not send game chat message.",
+              : t("gameChatSendFailed"),
           );
           return;
         }
@@ -178,22 +168,12 @@ export default function GameChat({
           !isGameChatMessage(sentMessage)
           || sentMessage.tableSessionId !== tableSessionId
         ) {
-          setError("The server returned an invalid game chat message.");
+          setError(t("invalidGameChatMessage"));
           return;
         }
 
         setMessages((current) => mergeMessages(current, [sentMessage]));
         setMessageText("");
-        // if (
-        //   !("message" in response)
-        //   || !isGameChatMessage(response.message)
-        //   || response.message.tableSessionId !== tableSessionId
-        // ) {
-        //   setError("The server returned an invalid game chat message.");
-        //   return;
-        // }
-        // setMessages((current) => mergeMessages(current, [response.message]));
-        // setMessageText("");
       },
     );
   };
@@ -206,14 +186,14 @@ export default function GameChat({
       >
         {messages.length === 0 && (
           <p className="text-neutral-600">
-            {isConnected ? "No messages yet." : "Connect to chat with table players."}
+            {isConnected ? t("gameChatEmpty") : t("gameChatConnect")}
           </p>
         )}
         {messages.map((message) => {
           const createdAt = new Date(message.createdAt);
           const timestamp = Number.isNaN(createdAt.getTime())
             ? "--:--"
-            : createdAt.toLocaleTimeString([], {
+            : format.dateTime(createdAt, {
               hour: "2-digit",
               minute: "2-digit",
             });
@@ -239,8 +219,8 @@ export default function GameChat({
           maxLength={500}
           value={messageText}
           onChange={(event) => setMessageText(event.target.value)}
-          placeholder="Message table players..."
-          aria-label="Message table players"
+          placeholder={t("gameChatPlaceholder")}
+          aria-label={t("gameChatLabel")}
           disabled={!isConnected || !tableSessionId || isSending}
           className="min-w-0 flex-1 rounded border border-white/10 bg-[#111111] px-2 py-1 text-white/70 placeholder:text-white/30 focus:outline-none focus:ring-1 focus:ring-[#FFD700] disabled:opacity-50"
         />
@@ -249,7 +229,7 @@ export default function GameChat({
           disabled={!messageText.trim() || !isConnected || !tableSessionId || isSending}
           className="rounded border border-white/10 bg-[#7E090B] px-3 py-1 font-semibold text-white hover:bg-[#B23441] disabled:cursor-not-allowed disabled:opacity-50"
         >
-          Send
+          {t("gameChatSend")}
         </button>
       </form>
     </div>

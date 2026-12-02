@@ -4,6 +4,7 @@ import {
   useEffect,
   useState,
 } from "react";
+import { useTranslations } from "next-intl";
 
 // import defaultProfilePicture from "../../../assets/profile_sample.png";
 
@@ -49,6 +50,7 @@ export default function ProfileImage({
   className,
   imageUrl,
 }: ProfileImageProps) {
+  const t = useTranslations();
   const normalizedImageUrl =
     normalizeImageUrl(imageUrl);
 
@@ -82,7 +84,7 @@ export default function ProfileImage({
     >
       <img
         src={imageSource}
-        alt="Profile picture"
+        alt={t("profile.profilePicture")}
         className="h-full w-full object-cover"
         referrerPolicy="no-referrer"
         onError={() => {

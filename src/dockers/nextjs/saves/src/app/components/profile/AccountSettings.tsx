@@ -25,7 +25,7 @@ import {
   type UserProfileResponse,
 } from "../../../lib/profile-api";
 
-import { useLanguage } from "../language/LanguageProvider";
+import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 
 type AccountSettingsProps = {
@@ -79,7 +79,7 @@ export default function AccountSettings({
 }: AccountSettingsProps) {
   const router = useRouter();
 
-  const { dictionary } = useLanguage();
+  const t = useTranslations();
 
   const [draft, setDraft] = useState<ProfileDraft>(() =>
     createDraft(profile),
@@ -87,6 +87,7 @@ export default function AccountSettings({
 
   const [userTitles, setUserTitles] = useState<UserTitleDto[]>([]);
   const [message, setMessage] = useState("");
+  const [isMessageError, setIsMessageError] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
 
@@ -178,12 +179,14 @@ export default function AccountSettings({
     const signature = draft.signature.trim();
 
     if (displayName.length > 100) {
-      setMessage("Display name cannot exceed 100 characters.");
+      setMessage(t("profile.displayNameTooLong"));
+      setIsMessageError(true);
       return;
     }
 
     if (signature.length > 100) {
-      setMessage("Signature cannot exceed 100 characters.");
+      setMessage(t("profile.signatureTooLong"));
+      setIsMessageError(true);
       return;
     }
 
@@ -215,12 +218,14 @@ export default function AccountSettings({
     }
 
     if (Object.keys(requestBody).length === 0) {
-      setMessage("No changes to save.");
+      setMessage(t("profile.noChangesToSave"));
+      setIsMessageError(false);
       return;
     }
 
     setIsSaving(true);
     setMessage("");
+    setIsMessageError(false);
 
     try {
       if (process.env.NODE_ENV === "development") {
@@ -230,15 +235,16 @@ export default function AccountSettings({
       const updatedProfile = await updateMyProfile(requestBody);
 
       onSaved(updatedProfile);
-      setMessage("Changes saved successfully.");
+      setMessage(t("profile.changesSaved"));
     } catch (error) {
       console.error("Profile update failed:", error);
 
       setMessage(
         error instanceof Error
           ? error.message
-          : "Unable to save changes.",
+          : t("profile.unableSaveChanges"),
       );
+      setIsMessageError(true);
     } finally {
       setIsSaving(false);
     }
@@ -257,7 +263,8 @@ export default function AccountSettings({
     const acceptedImageTypes = ["image/png", "image/jpeg"];
 
     if (!acceptedImageTypes.includes(file.type)) {
-      setMessage("Please select a PNG, JPEG or JPG image.");
+      setMessage(t("profile.selectValidProfilePicture"));
+      setIsMessageError(true);
       input.value = "";
       return;
     }
@@ -265,27 +272,30 @@ export default function AccountSettings({
     const maximumFileSize = 5 * 1024 * 1024;
 
     if (file.size > maximumFileSize) {
-      setMessage("Profile picture must be smaller than 5 MB.");
+      setMessage(t("profile.profilePictureTooLarge"));
+      setIsMessageError(true);
       input.value = "";
       return;
     }
 
     setIsUploading(true);
     setMessage("");
+    setIsMessageError(false);
 
     try {
       const updatedProfile = await uploadProfilePicture(file);
 
       onSaved(updatedProfile);
-      setMessage("Profile picture updated successfully.");
+      setMessage(t("profile.profilePictureUpdated"));
     } catch (error) {
       console.error("Profile picture upload failed:", error);
 
       setMessage(
         error instanceof Error
           ? error.message
-          : "Unable to upload profile picture.",
+          : t("profile.unableUploadProfilePicture"),
       );
+      setIsMessageError(true);
     } finally {
       setIsUploading(false);
       input.value = "";
@@ -307,7 +317,7 @@ export default function AccountSettings({
           <label
             htmlFor="profile-picture"
             className="profile-image-upload-button"
-            title="Change profile picture"
+            title={t("profile.changeProfilePicture")}
             aria-disabled={isBusy}
           >
             <span aria-hidden="true">
@@ -316,8 +326,8 @@ export default function AccountSettings({
 
             <span className="sr-only">
               {isUploading
-                ? "Uploading profile picture"
-                : "Change profile picture"}
+                ? t("profile.uploadingProfilePicture")
+                : t("profile.changeProfilePicture")}
             </span>
 
             <input
@@ -334,11 +344,11 @@ export default function AccountSettings({
         <div className="profile-details settings-details">
           <div className="settings-grid">
             <div>
-              {dictionary.profile.id}: {profile.tagId}
+              {t("profile.id")}: {profile.tagId}
             </div>
 
             <label>
-              {dictionary.profile.displayName}:{" "}
+              {t("profile.displayName")}:{" "}
               <input
                 type="text"
                 value={draft.displayName}
@@ -350,12 +360,13 @@ export default function AccountSettings({
                     displayName: event.target.value,
                   }));
                   setMessage("");
+                  setIsMessageError(false);
                 }}
               />
             </label>
 
             <label>
-              {dictionary.profile.pronoun}:{" "}
+              {t("profile.pronoun")}:{" "}
               <select
                 value={draft.pronoun}
                 disabled={isBusy}
@@ -367,19 +378,28 @@ export default function AccountSettings({
                       | "",
                   }));
                   setMessage("");
+                  setIsMessageError(false);
                 }}
               >
-                <option value="">Select pronoun</option>
+                <option value="">{t("profile.selectPronoun")}</option>
                 {PRONOUN_OPTIONS.map((pronoun) => (
                   <option key={pronoun} value={pronoun}>
-                    {pronoun}
+                    {t(
+                      pronoun === "he/him"
+                        ? "profile.pronounHeHim"
+                        : pronoun === "she/her"
+                          ? "profile.pronounSheHer"
+                          : pronoun === "they/them"
+                            ? "profile.pronounTheyThem"
+                            : "profile.pronounPreferNotToSay",
+                    )}
                   </option>
                 ))}
               </select>
             </label>
 
             <label>
-              {dictionary.profile.title}:{" "}
+              {t("profile.title")}:{" "}
               <select
                 value={draft.activeTitleId}
                 disabled={isBusy}
@@ -389,9 +409,10 @@ export default function AccountSettings({
                     activeTitleId: event.target.value,
                   }));
                   setMessage("");
+                  setIsMessageError(false);
                 }}
               >
-                <option value="">No active title</option>
+                <option value="">{t("profile.noActiveTitle")}</option>
                 {userTitles.map((title) => (
                   <option key={title.titleId} value={title.titleId}>
                     {title.name}
@@ -401,7 +422,7 @@ export default function AccountSettings({
             </label>
 
             <label>
-              Poker Card Theme:{" "}
+              {t("profile.pokerCardTheme")}:{" "}
               <select
                 value={draft.cardTheme}
                 disabled={isBusy}
@@ -412,15 +433,20 @@ export default function AccountSettings({
                       event.target.value as PokerCardTheme,
                   }));
                   setMessage("");
+                  setIsMessageError(false);
                 }}
               >
-                <option value="standard">Standard</option>
-                <option value="Nasturzia">Nasturzia</option>
+                <option value="standard">
+                  {t("profile.standardCardTheme")}
+                </option>
+                <option value="Nasturzia">
+                  {t("profile.nasturziaCardTheme")}
+                </option>
               </select>
             </label>
 
             <div>
-              {dictionary.profile.email}: {profile.email}
+              {t("profile.email")}: {profile.email}
             </div>
           </div>
 
@@ -429,7 +455,7 @@ export default function AccountSettings({
           <br />
 
           <label className="signature-field">
-            {dictionary.profile.signature}:{" "}
+            {t("profile.signature")}:{" "}
             <input
               type="text"
               value={draft.signature}
@@ -441,6 +467,7 @@ export default function AccountSettings({
                   signature: event.target.value,
                 }));
                 setMessage("");
+                setIsMessageError(false);
               }}
             />
           </label>
@@ -449,10 +476,7 @@ export default function AccountSettings({
             <span
               aria-live="polite"
               role={
-                message.includes("Unable") ||
-                message.includes("failed")
-                  ? "alert"
-                  : "status"
+                isMessageError ? "alert" : "status"
               }
             >
               {message}
@@ -463,7 +487,7 @@ export default function AccountSettings({
               className="red-button"
               disabled={isBusy}
             >
-              {isSaving ? "Saving..." : "Save"}
+              {isSaving ? t("profile.saving") : t("common.save")}
             </button>
           </div>
 
@@ -476,7 +500,7 @@ export default function AccountSettings({
               disabled={isBusy}
               onClick={() => router.push("/api_management")}
             >
-              API Management
+              {t("profile.apiManagement")}
             </button>
           </div>
 
@@ -490,7 +514,7 @@ export default function AccountSettings({
                 disabled={isBusy}
                 onClick={() => router.push("/admin")}
               >
-                System Admin
+                {t("profile.systemAdmin")}
               </button>
             </div>
           )}

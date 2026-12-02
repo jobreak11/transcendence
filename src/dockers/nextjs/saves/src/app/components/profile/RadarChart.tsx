@@ -1,18 +1,21 @@
-const labels = [
-  ["Daring", 150, 18],
-  ["Bluffing", 280, 112],
-  ["Push", 235, 278],
-  ["Fold", 66, 278],
-  ["Bold", 18, 112],
-] as const;
+import { useTranslations } from "next-intl";
 
 export default function RadarChart() {
+  const t = useTranslations();
+  const labels = [
+    [t("profile.playstyleDaring"), 150, 18],
+    [t("profile.playstyleBluffing"), 280, 112],
+    [t("profile.playstylePush"), 235, 278],
+    [t("profile.playstyleFold"), 66, 278],
+    [t("profile.playstyleBold"), 18, 112],
+  ] as const;
+
   return (
     <svg
       className="radar-chart"
       viewBox="0 0 300 300"
       role="img"
-      aria-label="Playstyle radar chart"
+      aria-label={t("profile.playstyleRadarChart")}
     >
       {[45, 75, 105, 135].map((radius) => (
         <polygon

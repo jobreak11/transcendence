@@ -4,14 +4,33 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import ProfileImage from "./ProfileImage";
-import { useLanguage } from "../language/LanguageProvider";
+import { useTranslations } from "next-intl";
 import { createApiError } from "../../../lib/profile-api";
 import type { components } from "../../../types/api";
 
 type UserGameMatch = components["schemas"]["GetGameMatchDto"];
-type MatchHistoryDictionary = ReturnType<typeof useLanguage>["dictionary"];
+type MatchHistoryMessages = {
+  finalRound: string;
+  round: string;
+  rankedMode: string;
+  tournamentMode: string;
+  casualMode: string;
+  qualified: string;
+  disqualified: string;
+  pending: string;
+  durationMinutes: (value: number) => string;
+  durationSeconds: (value: number) => string;
+  ordinalPlace: (place: number) => string;
+  gameFormat: (format: string) => string;
+  experience: string;
+  rankPoints: string;
+};
 
-function formatDuration(startedAt: string, endedAt: string) {
+function formatDuration(
+  startedAt: string,
+  endedAt: string,
+  messages: MatchHistoryMessages,
+) {
   const durationSeconds = Math.floor(
     (Date.parse(endedAt) - Date.parse(startedAt)) / 1000,
   );
@@ -22,60 +41,85 @@ function formatDuration(startedAt: string, endedAt: string) {
 
   const minutes = Math.floor(durationSeconds / 60);
   const seconds = durationSeconds % 60;
-  return `${minutes}m ${seconds}s`;
+  return `${messages.durationMinutes(minutes)} ${messages.durationSeconds(seconds)}`;
 }
 
-function formatPoints(points: number, unit: "XP" | "RP") {
+function formatPoints(points: number, unit: string) {
   return `${points > 0 ? "+" : ""}${points} ${unit}`;
 }
 
-function formatPlacement(place: number) {
-  const lastTwoDigits = place % 100;
-  const suffix =
-    lastTwoDigits >= 11 && lastTwoDigits <= 13
-      ? "th"
-      : place % 10 === 1
-        ? "st"
-        : place % 10 === 2
-          ? "nd"
-          : place % 10 === 3
-            ? "rd"
-            : "th";
-
-  return `${place}${suffix}`;
+function formatPlacement(
+  place: number,
+  ordinalPlace: (place: number) => string,
+) {
+  return ordinalPlace(place);
 }
 
 function formatMatchMode(
   match: UserGameMatch,
-  dictionary: MatchHistoryDictionary,
+  messages: MatchHistoryMessages,
 ) {
   if (match.tournament) {
     const roundLabel = match.tournament.isFinalRound
-      ? dictionary.history.finalRound
-      : `${dictionary.history.round} ${match.tournament.roundNumber}`;
-    return `TOURNAMENT / ${roundLabel}`;
+      ? messages.finalRound
+      : `${messages.round} ${match.tournament.roundNumber}`;
+    return `${messages.tournamentMode} / ${roundLabel}`;
   }
-  return match.gameMatch.gameType === "CASUAL"
-    ? `${match.gameMatch.gameType} / ${match.gameMatch.gameFormat}`
+  if (match.gameMatch.gameType === "CASUAL") {
+    return `${messages.casualMode} / ${messages.gameFormat(
+      match.gameMatch.gameFormat,
+    )}`;
+  }
+  return match.gameMatch.gameType === "RANKED"
+    ? messages.rankedMode
     : match.gameMatch.gameType;
 }
 
 function formatMatchResult(
   match: UserGameMatch,
-  dictionary: MatchHistoryDictionary,
+  messages: MatchHistoryMessages,
+  ordinalPlace: (place: number) => string,
 ) {
-  if (!match.tournament) return formatPlacement(match.playerPlace);
-  if (match.tournament.isFinalRound) {
-    return formatPlacement(match.tournament.playerPlace ?? match.playerPlace);
+  if (!match.tournament) {
+    return formatPlacement(match.playerPlace, ordinalPlace);
   }
-  if (match.tournament.status === "QUALIFIED") return dictionary.history.qualified;
-  if (match.tournament.status === "DISQUALIFIED") return dictionary.history.disqualified;
-  return dictionary.history.pending;
+  if (match.tournament.isFinalRound) {
+    return formatPlacement(
+      match.tournament.playerPlace ?? match.playerPlace,
+      ordinalPlace,
+    );
+  }
+  if (match.tournament.status === "QUALIFIED") return messages.qualified;
+  if (match.tournament.status === "DISQUALIFIED") return messages.disqualified;
+  return messages.pending;
 }
 
 export default function MatchHistory() {
   const router = useRouter();
-  const { dictionary } = useLanguage();
+  const t = useTranslations();
+  const messages: MatchHistoryMessages = {
+    finalRound: t("history.finalRound"),
+    round: t("history.round"),
+    rankedMode: t("history.rankedMode"),
+    tournamentMode: t("history.tournamentMode"),
+    casualMode: t("history.casualMode"),
+    qualified: t("history.qualified"),
+    disqualified: t("history.disqualified"),
+    pending: t("history.pending"),
+    durationMinutes: (value) => t("history.durationMinutes", { value }),
+    durationSeconds: (value) => t("history.durationSeconds", { value }),
+    ordinalPlace: (place) => t("history.ordinalPlace", { place }),
+    gameFormat: (format) => {
+      const formatLabels: Record<string, string> = {
+        BEGINNER: t("lobby.beginner"),
+        PRO: t("lobby.pro"),
+        TURBO: t("lobby.turbo"),
+      };
+      return formatLabels[format] ?? format;
+    },
+    experience: t("history.experience"),
+    rankPoints: t("history.rankPoints"),
+  };
   const [matches, setMatches] = useState<UserGameMatch[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
@@ -110,7 +154,7 @@ export default function MatchHistory() {
           setError(
             loadError instanceof Error
               ? loadError.message
-              : "Unable to load match history.",
+              : t("profile.unableLoadMatchHistory"),
           );
         }
       } finally {
@@ -125,15 +169,15 @@ export default function MatchHistory() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [t]);
 
   return (
     <section className="content active">
       <div className="blogbox history-card">
-        {isLoading && <p>Loading match history...</p>}
+        {isLoading && <p>{t("profile.loadingMatchHistory")}</p>}
         {error && <p role="alert">{error}</p>}
         {!isLoading && !error && matches.length === 0 && (
-          <p>No matches found.</p>
+          <p>{t("profile.noMatchesFound")}</p>
         )}
         {matches.map((match) => (
           <div className="history-entry" key={match.gameMatchId}>
@@ -143,15 +187,16 @@ export default function MatchHistory() {
                 <tbody>
                   <tr>
                     <td>
-                      {dictionary.history.time}:{" "}
+                      {t("history.time")}:{" "}
                       {formatDuration(
                         match.gameMatch.startedAt,
                         match.gameMatch.endedAt,
+                        messages,
                       )}
                     </td>
                     <td>
-                      {dictionary.history.mode}:{" "}
-                      {formatMatchMode(match, dictionary)}
+                      {t("history.mode")}:{" "}
+                      {formatMatchMode(match, messages)}
                     </td>
                     <td
                       role="link"
@@ -168,22 +213,26 @@ export default function MatchHistory() {
                         }
                       }}
                     >
-                      {dictionary.history.goToMatch}
+                      {t("history.goToMatch")}
                     </td>
                   </tr>
                   <tr>
                     <td>
-                      {dictionary.history.results}:{" "}
-                      {formatMatchResult(match, dictionary)}
+                      {t("history.results")}:{" "}
+                      {formatMatchResult(
+                        match,
+                        messages,
+                        messages.ordinalPlace,
+                      )}
                     </td>
                     <td>
-                      {dictionary.history.rounds}: {match.playCount}
+                      {t("history.rounds")}: {match.playCount}
                     </td>
                     <td>
-                      {dictionary.history.points}:{" "}
+                      {t("history.points")}:{" "}
                       {match.gameMatch.gameType === "RANKED"
-                        ? formatPoints(match.rankEarned, "RP")
-                        : formatPoints(match.expEarned, "XP")}
+                        ? formatPoints(match.rankEarned, messages.rankPoints)
+                        : formatPoints(match.expEarned, messages.experience)}
                     </td>
                   </tr>
                 </tbody>
@@ -192,7 +241,7 @@ export default function MatchHistory() {
             <div className="history-avatar">
               <Image
                 src={`/img/defaultProfilePic.svg`}
-                alt="Opponent"
+                alt={t("profile.opponent")}
                 fill
                 sizes="100px"
               />

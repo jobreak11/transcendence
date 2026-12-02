@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMainSocket } from "../../(protected)/_context/useMainSocket";
-import { useLanguage } from "../language/LanguageProvider";
+import { useTranslations } from "next-intl";
 
 const MATCH_HISTORY_PAGE_SIZE = 1000;
 const MATCH_FOUND_EVENT = "ranked:match-found";
@@ -35,6 +35,8 @@ type RankedMatchPageItem = {
     endedAt: string;
   };
 };
+
+type Translator = ReturnType<typeof useTranslations>;
 
 function isGameStatistics(value: unknown): value is GameStatistics {
   return typeof value === "object"
@@ -94,55 +96,67 @@ function isRankedMatchPage(value: unknown): value is RankedMatchPageItem[] {
     );
 }
 
-async function fetchRankPoint(): Promise<number | null> {
+async function fetchRankPoint(t: Translator): Promise<number | null> {
   const response = await fetch("/api/game/statistics/find", {
     cache: "no-store",
   });
   if (response.status === 404) return null;
   if (!response.ok) {
-    throw new Error(`Could not load ranked points (${response.status}).`);
+    throw new Error(
+      t("lobby.couldNotLoadRankedPointsWithStatus", {
+        status: response.status,
+      }),
+    );
   }
 
   const payload: unknown = await response.json();
   if (!isGameStatistics(payload)) {
-    throw new Error("The server returned invalid ranked statistics.");
+    throw new Error(t("lobby.rankedStatisticsInvalid"));
   }
   return Math.max(0, payload.rankPoint);
 }
 
-async function fetchRankIndex(): Promise<number> {
+async function fetchRankIndex(t: Translator): Promise<number> {
   const response = await fetch("/api/game/statistics/findRankIndex", {
     cache: "no-store",
   });
   if (!response.ok) {
-    throw new Error(`Could not load ranked position (${response.status}).`);
+    throw new Error(
+      t("lobby.couldNotLoadRankedPositionWithStatus", {
+        status: response.status,
+      }),
+    );
   }
 
   const payload: unknown = await response.json();
   if (!isRankIndex(payload)) {
-    throw new Error("The server returned an invalid ranked position.");
+    throw new Error(t("lobby.rankedPositionInvalid"));
   }
   return payload.rankIndex;
 }
 
-async function fetchTopRankings(): Promise<string[]> {
+async function fetchTopRankings(t: Translator): Promise<string[]> {
   const response = await fetch("/api/game/statistics?limit=10&offset=0", {
     cache: "no-store",
   });
   if (!response.ok) {
-    throw new Error(`Could not load top rankings (${response.status}).`);
+    throw new Error(
+      t("lobby.couldNotLoadTopRankingsWithStatus", {
+        status: response.status,
+      }),
+    );
   }
 
   const payload: unknown = await response.json();
   if (!isRankedUserStatisticsPage(payload)) {
-    throw new Error("The server returned invalid top rankings.");
+    throw new Error(t("lobby.topRankingsInvalid"));
   }
   return payload.slice(0, 10).map(({ user }) =>
     user.userProfile.displayName?.trim() || user.tagId,
   );
 }
 
-async function fetchRankedStreaks(): Promise<{
+async function fetchRankedStreaks(t: Translator): Promise<{
   winstreak: number;
   highestStreak: number;
 }> {
@@ -155,12 +169,16 @@ async function fetchRankedStreaks(): Promise<{
       { cache: "no-store" },
     );
     if (!response.ok) {
-      throw new Error(`Could not load ranked match history (${response.status}).`);
+      throw new Error(
+        t("lobby.couldNotLoadRankedMatchHistoryWithStatus", {
+          status: response.status,
+        }),
+      );
     }
 
     const payload: unknown = await response.json();
     if (!isRankedMatchPage(payload)) {
-      throw new Error("The server returned invalid match history.");
+      throw new Error(t("lobby.rankedHistoryInvalid"));
     }
 
     matches.push(
@@ -223,7 +241,7 @@ function isRankedGameReadyEvent(
 
 export default function RankedMode() {
 
-  const { dictionary } = useLanguage();
+  const t = useTranslations();
 
   const router = useRouter();
   const { socket, isConnected, connectionError } = useMainSocket();
@@ -246,7 +264,7 @@ export default function RankedMode() {
     const loadRankedData = async () => {
       let hasStatistics = false;
       try {
-        const points = await fetchRankPoint();
+        const points = await fetchRankPoint(t);
         if (!active) return;
         setRankPoint(points);
 
@@ -256,7 +274,7 @@ export default function RankedMode() {
           setRankPosition("unrank");
         } else {
           hasStatistics = true;
-          const streaks = await fetchRankedStreaks();
+          const streaks = await fetchRankedStreaks(t);
           if (!active) return;
           setWinstreak(streaks.winstreak);
           setHighestStreak(streaks.highestStreak);
@@ -266,13 +284,13 @@ export default function RankedMode() {
         setStatisticsError(
           error instanceof Error
             ? error.message
-            : "Could not load ranked statistics.",
+            : t("lobby.couldNotLoadRankedStatistics"),
         );
       }
 
       if (hasStatistics) {
         try {
-          const index = await fetchRankIndex();
+          const index = await fetchRankIndex(t);
           if (!active) return;
           setRankPosition(index);
         } catch (error: unknown) {
@@ -280,13 +298,13 @@ export default function RankedMode() {
           setStatisticsError(
             error instanceof Error
               ? error.message
-              : "Could not load ranked position.",
+              : t("lobby.couldNotLoadRankedPosition"),
           );
         }
       }
 
       try {
-        const leaders = await fetchTopRankings();
+        const leaders = await fetchTopRankings(t);
         if (!active) return;
         setTopRankings(leaders);
       } catch (error: unknown) {
@@ -294,7 +312,7 @@ export default function RankedMode() {
         setTopRankingError(
           error instanceof Error
             ? error.message
-            : "Could not load top rankings.",
+            : t("lobby.couldNotLoadTopRankings"),
         );
       }
     };
@@ -304,7 +322,7 @@ export default function RankedMode() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     if (!socket) return;
@@ -332,7 +350,7 @@ export default function RankedMode() {
       setMatchId(null);
       setHasAccepted(false);
       setIsAccepting(false);
-      setMessage("Could not start the ranked game. Please search again.");
+      setMessage(t("lobby.couldNotStartRankedGame"));
     };
 
     socket.on(MATCH_FOUND_EVENT, onMatchFound);
@@ -343,43 +361,43 @@ export default function RankedMode() {
       socket.off(GAME_READY_EVENT, onGameReady);
       socket.off(MATCH_FAILED_EVENT, onMatchFailed);
     };
-  }, [matchId, router, socket]);
+  }, [matchId, router, socket, t]);
 
   useEffect(() => {
     if (!isConnected && isSearching) {
       setIsSearching(false);
-      setMessage("Connection lost. Please search again when reconnected.");
+      setMessage(t("lobby.rankedConnectionLost"));
     }
-  }, [isConnected, isSearching]);
+  }, [isConnected, isSearching, t]);
 
   function findMatch() {
     if (!socket || !isConnected || isSearching) return;
 
     setIsSearching(true);
-    setMessage("Searching for 4 players…");
+    setMessage(t("lobby.searchingFourPlayers"));
     socket.timeout(10_000).emit(
       "ranked:join",
       {},
       (timeoutError: Error | null, response: unknown) => {
         if (timeoutError) {
           setIsSearching(false);
-          setMessage("The matchmaking service did not respond. Please try again.");
+          setMessage(t("lobby.matchmakingTimeout"));
           return;
         }
 
         if (typeof response !== "object" || response === null || !("status" in response)) {
           setIsSearching(false);
-          setMessage("The matchmaking service returned an invalid response.");
+          setMessage(t("lobby.matchmakingInvalidResponse"));
           return;
         }
 
         if (response.status === "waiting") {
-          setMessage("Searching for 4 players…");
+          setMessage(t("lobby.searchingFourPlayers"));
         } else if (response.status === "matched") {
           setMessage("");
         } else {
           setIsSearching(false);
-          setMessage("Could not join ranked matchmaking.");
+          setMessage(t("lobby.couldNotJoinRankedMatchmaking"));
         }
       },
     );
@@ -393,7 +411,7 @@ export default function RankedMode() {
       {},
       (timeoutError: Error | null, response: unknown) => {
         if (timeoutError) {
-          setMessage("Could not cancel the search. Please try again.");
+          setMessage(t("lobby.couldNotCancelRankedSearch"));
           return;
         }
 
@@ -403,8 +421,8 @@ export default function RankedMode() {
           && response !== null
           && "status" in response
           && response.status === "cancelled"
-            ? "Search cancelled."
-            : "You are no longer waiting for a match.",
+            ? t("lobby.rankedSearchCancelled")
+            : t("lobby.notWaitingForMatch"),
         );
       },
     );
@@ -420,7 +438,7 @@ export default function RankedMode() {
       (timeoutError: Error | null, response: unknown) => {
         setIsAccepting(false);
         if (timeoutError) {
-          setMessage("Could not confirm the match. Please try again.");
+          setMessage(t("lobby.couldNotConfirmRankedMatch"));
           return;
         }
 
@@ -429,7 +447,7 @@ export default function RankedMode() {
           || response === null
           || !("status" in response)
         ) {
-          setMessage("The matchmaking service returned an invalid response.");
+          setMessage(t("lobby.matchmakingInvalidResponse"));
           return;
         }
         if (
@@ -440,9 +458,9 @@ export default function RankedMode() {
           setHasAccepted(true);
         } else if (response.status === "failed") {
           setMatchId(null);
-          setMessage("Could not start the ranked game. Please search again.");
+          setMessage(t("lobby.couldNotStartRankedGame"));
         } else {
-          setMessage("The matchmaking service returned an invalid acceptance status.");
+          setMessage(t("lobby.invalidRankedAcceptance"));
         }
       },
     );
@@ -454,8 +472,7 @@ export default function RankedMode() {
         <div className="flex w-full flex-col p-[1%]">
           <h1 className="my-2 text-center font-serif text-[clamp(14px,calc(6px+2vw),28px)] font-bold text-[#ffd700]">
             {
-              dictionary.lobby
-                .rankMode
+              t("lobby.rankMode")
             }
           </h1>
 
@@ -464,19 +481,17 @@ export default function RankedMode() {
               <tr>
                 <td>
                   {
-                    dictionary.lobby
-                      .point
+                    t("lobby.point")
                   }
                   : {rankPoint ?? "—"}
                 </td>
 
                 <td className="text-right">
                   {
-                    dictionary.lobby
-                      .position
+                    t("lobby.position")
                   }
                   : {rankPosition === "unrank"
-                    ? "Unrank"
+                    ? t("lobby.unranked")
                     : rankPosition === null
                       ? "—"
                       : `#${rankPosition + 1}`}
@@ -486,16 +501,14 @@ export default function RankedMode() {
               <tr>
                 <td>
                   {
-                    dictionary.lobby
-                      .winstreak
+                    t("lobby.winstreak")
                   }
                   : {winstreak ?? "—"}
                 </td>
 
                 <td className="text-right">
                   {
-                    dictionary.lobby
-                      .highestStreak
+                    t("lobby.highestStreak")
                   }
                   : {highestStreak ?? "—"}
                 </td>
@@ -516,10 +529,8 @@ export default function RankedMode() {
               onClick={findMatch}
             >
               {isSearching
-                ? dictionary.lobby
-                    .searchingRankedMatch
-                : dictionary.lobby
-                    .findMatch}
+                ? t("lobby.searchingRankedMatch")
+                : t("lobby.findMatch")}
             </button>
             {isSearching && (
               <button
@@ -527,20 +538,19 @@ export default function RankedMode() {
                 className="ml-3 inline-flex cursor-pointer items-center justify-center rounded-lg border border-white px-2.5 py-2 font-bold text-white hover:bg-white/10"
                 onClick={cancelSearch}
               >
-                Cancel
+                {t("lobby.cancel")}
               </button>
             )}
           </div>
           <p className="mt-2 min-h-[1.4em] text-center text-[0.65em] text-[#ffe77f]" aria-live="polite" role={connectionError ? "alert" : "status"}>
-            {connectionError ?? (!isConnected ? "Connecting to matchmaking…" : message)}
+            {connectionError ?? (!isConnected ? t("lobby.connectingMatchmaking") : message)}
           </p>
 
           <hr />
 
           <h2 className="my-2 text-center font-serif text-[clamp(14px,calc(6px+2vw),28px)] font-bold text-[#ffd700]">
             {
-              dictionary.lobby
-                .topRanking
+              t("lobby.topRanking")
             }
           </h2>
 
@@ -575,12 +585,12 @@ export default function RankedMode() {
               id="ranked-match-found-title"
               className="mb-3 text-2xl font-bold text-[#ffd700]"
             >
-              Match Found!
+              {t("lobby.matchFound")}
             </h2>
             <p className="mb-5">
               {hasAccepted
-                ? "Waiting for all players to accept…"
-                : "Accept to confirm your ranked match. The game starts when all four players accept."}
+                ? t("lobby.waitingForPlayersToAccept")
+                : t("lobby.confirmRankedMatch")}
             </p>
             <button
               type="button"
@@ -588,7 +598,11 @@ export default function RankedMode() {
               disabled={isAccepting || hasAccepted}
               onClick={acceptMatch}
             >
-              {isAccepting ? "Accepting…" : hasAccepted ? "Accepted" : "Accept"}
+              {isAccepting
+                ? t("lobby.accepting")
+                : hasAccepted
+                  ? t("lobby.accepted")
+                  : t("lobby.accept")}
             </button>
           </div>
         </div>
@@ -602,15 +616,11 @@ export default function RankedMode() {
 // import { useState } from "react";
 // import { rankings } from "../../../lib/mock-data";
 
-// import { useLanguage } from "../language/LanguageProvider";
-
 
 // export default function RankedMode() {
 //   const [message, setMessage] = useState("");
   
 //   const { dictionary } =
-//     useLanguage();
-
 //   const [
 //     isSearching,
 //     setIsSearching,

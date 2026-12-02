@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { UserProfileResponse } from "../../../lib/profile-api";
 import LanguageSwitcher from "../language/LanguageSwitcher";
-import { useLanguage } from "../language/LanguageProvider";
+import { useTranslations } from "next-intl";
 import { signOut } from "../../../lib/auth";
 
 import type {
@@ -31,8 +31,7 @@ export default function PlayRoomHeader({
   activeTab,
   onTabChange,
 }: PlayRoomHeaderProps) {
-  const { dictionary } =
-    useLanguage();
+  const t = useTranslations();
 
   /*
    * Map each internal tab ID to its
@@ -41,16 +40,16 @@ export default function PlayRoomHeader({
   const tabLabels:
     Record<GameTab, string> = {
       casual:
-        dictionary.lobby.casual,
+        t("lobby.casual"),
 
       ranked:
-        dictionary.lobby.rank,
+        t("lobby.rank"),
 
       tournament:
-        dictionary.lobby.tournament,
+        t("lobby.tournament"),
 
       custom:
-        dictionary.lobby.custom,
+        t("lobby.custom"),
     };
 
   return (
@@ -60,7 +59,7 @@ export default function PlayRoomHeader({
           href="/"
           className="font-serif text-[clamp(28px,calc(16px+2vw),40px)] font-bold text-[#ffd700] no-underline max-[800px]:text-[clamp(24px,7vw,34px)]"
         >
-          Lobby
+          {t("common.lobby")}
         </Link>
 
         <div className="ml-auto flex items-center gap-4 pr-[3%] max-[800px]:gap-2 max-[800px]:pr-[4%]">
@@ -69,14 +68,14 @@ export default function PlayRoomHeader({
             >
               {profile?.user_profile
                 ?.displayName ??
-                profile?.email ?? "Guest"}
+                profile?.email ?? t("lobby.guest")}
             </Link>
           </div>
 
           <LanguageSwitcher />
           <form action={signOut} className="inline">
               <button type="submit" className="inline appearance-none border-0 bg-transparent p-0 font-[inherit] leading-[inherit] text-left text-[clamp(14px,calc(0.2vw+1rem),22px)] text-white underline whitespace-nowrap cursor-pointer max-[800px]:text-sm">
-                  {dictionary.common.logout}
+                  {t("common.logout")}
               </button>
           </form>
         </div>
@@ -84,7 +83,7 @@ export default function PlayRoomHeader({
 
       <nav
         className="flex min-h-12 w-full items-stretch border-b-4 border-[#f00000]"
-        aria-label="Game mode"
+        aria-label={t("lobby.gameMode")}
       >
         {tabs.map((tab) => (
           <button

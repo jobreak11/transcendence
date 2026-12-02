@@ -2,7 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { useMainSocket } from "../../_context/useMainSocket";
+
+type HistoryTranslator = ReturnType<typeof useTranslations<"history">>;
 
 interface MatchHistory {
   tableSessionId: string;
@@ -72,6 +75,7 @@ function isTournamentMatchOutcome(value: unknown): value is TournamentMatchOutco
 
 async function getTournamentMatchOutcome(
   gameMatchId: string,
+  t: HistoryTranslator,
 ): Promise<TournamentMatchOutcome | null> {
   const response = await fetch(
     `/api/tournament/match-result/${encodeURIComponent(gameMatchId)}`,
@@ -86,11 +90,13 @@ async function getTournamentMatchOutcome(
         && "message" in body
         && typeof body.message === "string"
       ? body.message
-      : `Could not load the tournament result (${response.status}).`;
+      : t("couldNotLoadTournamentResultWithStatus", {
+        status: response.status,
+      });
     throw new Error(message);
   }
   if (!isTournamentMatchOutcome(body)) {
-    throw new Error("The server returned an invalid tournament result.");
+    throw new Error(t("invalidTournamentResult"));
   }
   return body;
 }
@@ -118,6 +124,7 @@ function isMatchLobbyList(value: unknown): value is MatchLobby[] {
 
 async function findMatchLobby(
   tableSessionId: string,
+  t: HistoryTranslator,
   retriesLeft = 2,
 ): Promise<MatchLobby | null> {
   const response = await fetch("/api/game/lobby/my-lobby", {
@@ -127,7 +134,7 @@ async function findMatchLobby(
 
   if (response.status === 403 && retriesLeft > 0) {
     await new Promise((resolve) => setTimeout(resolve, 300));
-    return findMatchLobby(tableSessionId, retriesLeft - 1);
+    return findMatchLobby(tableSessionId, t, retriesLeft - 1);
   }
 
   const body: unknown = await response.json().catch(() => null);
@@ -137,11 +144,13 @@ async function findMatchLobby(
         && "message" in body
         && typeof body.message === "string"
       ? body.message
-      : `Could not find the match lobby (${response.status}).`;
+      : t("couldNotFindMatchLobbyWithStatus", {
+        status: response.status,
+      });
     throw new Error(message);
   }
   if (!isMatchLobbyList(body)) {
-    throw new Error("The server returned an invalid list of joined lobbies.");
+    throw new Error(t("invalidJoinedLobbyList"));
   }
 
   return body.find((lobby) => lobby.details.gameRoomId === tableSessionId) ?? null;
@@ -219,7 +228,11 @@ function isMatchHistory(value: unknown): value is MatchHistory {
     );
 }
 
-function formatDuration(startedAt: string, endedAt: string) {
+function formatDuration(
+  startedAt: string,
+  endedAt: string,
+  t: HistoryTranslator,
+) {
   const durationSeconds = Math.max(
     0,
     Math.floor((Date.parse(endedAt) - Date.parse(startedAt)) / 1000),
@@ -229,23 +242,16 @@ function formatDuration(startedAt: string, endedAt: string) {
   const seconds = durationSeconds % 60;
 
   return [
-    ...(hours > 0 ? [`${hours}h`] : []),
-    ...(minutes > 0 || hours > 0 ? [`${minutes}m`] : []),
-    `${seconds}s`,
+    ...(hours > 0 ? [t("durationHours", { value: hours })] : []),
+    ...(minutes > 0 || hours > 0
+      ? [t("durationMinutes", { value: minutes })]
+      : []),
+    t("durationSeconds", { value: seconds }),
   ].join(" ");
 }
 
-function formatPlace(place: number) {
-  const suffix = place % 100 >= 11 && place % 100 <= 13
-    ? "th"
-    : place % 10 === 1
-      ? "st"
-      : place % 10 === 2
-        ? "nd"
-        : place % 10 === 3
-          ? "rd"
-          : "th";
-  return `${place}${suffix}`;
+function formatPlace(place: number, t: HistoryTranslator) {
+  return t("ordinalPlace", { place });
 }
 
 export default function MatchHistoryPageContent({
@@ -253,6 +259,7 @@ export default function MatchHistoryPageContent({
 }: {
   isRankedMatch: boolean;
 }) {
+  const t = useTranslations("history");
   const router = useRouter();
   const { isConnected: isMainConnected } = useMainSocket();
   const [history, setHistory] = useState<MatchHistory | null>(null);
@@ -295,7 +302,7 @@ export default function MatchHistoryPageContent({
 
     let active = true;
     setIsLoadingMatchLobby(true);
-    void findMatchLobby(history.tableSessionId)
+    void findMatchLobby(history.tableSessionId, t)
       .then((lobby) => {
         if (!active) return;
         setMatchLobby(lobby);
@@ -303,7 +310,7 @@ export default function MatchHistoryPageContent({
       .catch((error: unknown) => {
         if (active) {
           setReturnError(
-            error instanceof Error ? error.message : "Could not determine the match type.",
+            error instanceof Error ? error.message : t("couldNotDetermineMatchType"),
           );
         }
       })
@@ -314,7 +321,7 @@ export default function MatchHistoryPageContent({
     return () => {
       active = false;
     };
-  }, [history, isRankedMatch, isCheckingTournamentOutcome, tournamentOutcome, isMainConnected]);
+  }, [history, isRankedMatch, isCheckingTournamentOutcome, tournamentOutcome, isMainConnected, t]);
 
   useEffect(() => {
     if (!history || isRankedMatch) return;
@@ -333,7 +340,7 @@ export default function MatchHistoryPageContent({
 
     const checkOutcome = async () => {
       try {
-        const outcome = await getTournamentMatchOutcome(gameMatchId);
+        const outcome = await getTournamentMatchOutcome(gameMatchId, t);
         if (!active) return;
         if (outcome?.status === "PENDING" && attempts < 20) {
           attempts += 1;
@@ -348,7 +355,7 @@ export default function MatchHistoryPageContent({
         setTournamentOutcomeError(
           outcomeError instanceof Error
             ? outcomeError.message
-            : "Could not determine the tournament result.",
+            : t("couldNotDetermineTournamentResult"),
         );
         setIsCheckingTournamentOutcome(false);
       }
@@ -359,39 +366,45 @@ export default function MatchHistoryPageContent({
       active = false;
       if (retryTimer !== undefined) window.clearTimeout(retryTimer);
     };
-  }, [history, isRankedMatch]);
+  }, [history, isRankedMatch, t]);
 
-  const rankedPlayers = Object.entries(history?.playerPlaces ?? {})
-    .sort(([, placeA], [, placeB]) => placeA - placeB);
+  const rankedPlayers: Array<[string, number]> = history
+    ? Object.keys(history.playerPlaces)
+      .map((playerId): [string, number] => [
+        playerId,
+        history.playerPlaces[playerId],
+      ])
+      .sort(([, placeA], [, placeB]) => placeA - placeB)
+    : [];
   const matchMode = isRankedMatch
-    ? "RANKED"
+    ? t("rankedMode")
     : tournamentOutcome
-      ? `TOURNAMENT / ${
+      ? `${t("tournamentMode")} / ${
         tournamentOutcome.isFinalRound
-          ? "Final Round"
-          : `Round ${tournamentOutcome.roundNumber}`
+          ? t("finalRound")
+          : t("roundWithNumber", { number: tournamentOutcome.roundNumber })
       }`
       : isLoadingMatchLobby
-        ? "Loading..."
+        ? t("loading")
         : matchLobby?.generalSettings.roomType === "TOURNAMENT"
-          ? "TOURNAMENT"
-          : "CASUAL";
+          ? t("tournamentMode")
+          : t("casualMode");
   const isQualificationOutcome = tournamentOutcome?.status === "QUALIFIED"
     || tournamentOutcome?.status === "DISQUALIFIED";
   const isTournamentResultPending = isCheckingTournamentOutcome
     || tournamentOutcome?.status === "PENDING";
   const isTournamentMatch = tournamentOutcome !== null;
   const returnButtonText = isReturning
-    ? "Returning…"
+    ? t("returning")
     : isCheckingTournamentOutcome
-      ? "Checking tournament result…"
+      ? t("checkingTournament")
       : isLoadingMatchLobby
-        ? "Loading match…"
+        ? t("loadingMatch")
         : isTournamentMatch
-          ? "Back to tournaments"
+          ? t("backToTournaments")
           : isRankedMatch
-            ? "Back to ranked"
-            : "Back to lobby";
+            ? t("backToRanked")
+            : t("backToLobby");
 
   async function handleReturnToLobby() {
     if (isReturning) return;
@@ -431,7 +444,7 @@ export default function MatchHistoryPageContent({
         setReturnError(
           error instanceof Error
             ? error.message
-            : "Could not leave the ranked match lobby.",
+            : t("couldNotLeaveRankedLobby"),
         );
         setIsReturning(false);
       }
@@ -445,7 +458,7 @@ export default function MatchHistoryPageContent({
 
     try {
       const currentMatchLobby =
-        matchLobby ?? await findMatchLobby(history.tableSessionId);
+        matchLobby ?? await findMatchLobby(history.tableSessionId, t);
       window.sessionStorage.removeItem("gameTableSessionId");
       window.sessionStorage.removeItem("gameMatchHistory");
 
@@ -459,7 +472,7 @@ export default function MatchHistoryPageContent({
       );
     } catch (error) {
       setReturnError(
-        error instanceof Error ? error.message : "Could not return to the lobby.",
+        error instanceof Error ? error.message : t("couldNotReturnToLobby"),
       );
       setIsReturning(false);
     }
@@ -469,10 +482,10 @@ export default function MatchHistoryPageContent({
     <main className="flex min-h-screen items-center justify-center bg-black px-4 py-10 text-yellow-300">
       <section className="w-full max-w-3xl rounded-2xl border-b border-neutral-950 bg-neutral-900 p-6 shadow-2xl shadow-red-950/50 sm:p-10">
         <p className="text-sm font-semibold uppercase tracking-[0.2em] text-yellow-400">
-          {isQualificationOutcome ? "Tournament result" : "Match history"}
+          {isQualificationOutcome ? t("tournamentResult") : t("matchHistoryTitle")}
         </p>
         <h1 className="mt-2 text-3xl font-bold">
-          {isQualificationOutcome ? "Tournament match result" : "Match details"}
+          {isQualificationOutcome ? t("tournamentMatchResult") : t("matchDetails")}
         </h1>
 
         {history ? (
@@ -483,8 +496,8 @@ export default function MatchHistoryPageContent({
               </p>
               <h2 className="mt-3 text-3xl font-bold text-yellow-300">
                 {tournamentOutcome?.status === "QUALIFIED"
-                  ? "You qualified"
-                  : "You were disqualified"}
+                  ? t("youQualified")
+                  : t("youDisqualified")}
               </h2>
             </div>
           ) : isTournamentResultPending ? (
@@ -496,8 +509,8 @@ export default function MatchHistoryPageContent({
               )}
               <p className="text-xl font-semibold">
                 {tournamentOutcome?.status === "PENDING"
-                  ? "Tournament result is still processing."
-                  : "Checking tournament result..."}
+                  ? t("tournamentResultStillProcessing")
+                  : t("checkingTournamentResult")}
               </p>
             </div>
           ) : (
@@ -509,25 +522,25 @@ export default function MatchHistoryPageContent({
               )}
               <dl className="mt-8 grid gap-4 sm:grid-cols-2">
                 <div className="rounded-xl border border-red-900 bg-neutral-950 p-4">
-                  <dt className="text-sm text-yellow-500/75">Mode</dt>
+                  <dt className="text-sm text-yellow-500/75">{t("mode")}</dt>
                   <dd className="mt-1 font-semibold">
                     {matchMode}
                   </dd>
                 </div>
                 <div className="rounded-xl border border-red-900 bg-neutral-950 p-4">
-                  <dt className="text-sm text-yellow-500/75">Duration</dt>
+                  <dt className="text-sm text-yellow-500/75">{t("duration")}</dt>
                   <dd className="mt-1 font-semibold">
-                    {formatDuration(history.matchStartedAt, history.matchEndedAt)}
+                    {formatDuration(history.matchStartedAt, history.matchEndedAt, t)}
                   </dd>
                 </div>
                 <div className="rounded-xl border border-red-900 bg-neutral-950 p-4">
-                  <dt className="text-sm text-yellow-500/75">Hands played</dt>
+                  <dt className="text-sm text-yellow-500/75">{t("handsPlayed")}</dt>
                   <dd className="mt-1 font-semibold">
                     {history.totalHandsPlayed}
                   </dd>
                 </div>
                 <div className="rounded-xl border border-red-900 bg-neutral-950 p-4">
-                  <dt className="text-sm text-yellow-500/75">Players</dt>
+                  <dt className="text-sm text-yellow-500/75">{t("players")}</dt>
                   <dd className="mt-1 font-semibold">
                     {rankedPlayers.length}
                   </dd>
@@ -535,28 +548,28 @@ export default function MatchHistoryPageContent({
                 {tournamentOutcome?.status === "FINAL"
                   && tournamentOutcome.isFinalRound && (
                     <div className="rounded-xl border border-red-900 bg-neutral-950 p-4">
-                      <dt className="text-sm text-yellow-500/75">Final round place</dt>
+                      <dt className="text-sm text-yellow-500/75">{t("finalRoundPlace")}</dt>
                       <dd className="mt-1 font-semibold">
                         {tournamentOutcome.playerPlace === null
                           || tournamentOutcome.playerPlace === undefined
                           ? "—"
-                          : formatPlace(tournamentOutcome.playerPlace)}
+                          : formatPlace(tournamentOutcome.playerPlace, t)}
                       </dd>
                     </div>
                   )}
               </dl>
 
-              <h2 className="mt-8 text-xl font-semibold">Player results</h2>
+              <h2 className="mt-8 text-xl font-semibold">{t("playerResults")}</h2>
               {rankedPlayers.length > 0 ? (
                 <div className="mt-3 overflow-x-auto rounded-xl border border-red-900">
                   <table className="w-full text-left">
                     <thead className="bg-neutral-950 text-yellow-500/75">
                       <tr>
-                        <th className="px-4 py-3">Place</th>
-                        <th className="px-4 py-3">Hands</th>
-                        <th className="px-4 py-3">Wins</th>
-                        <th className="px-4 py-3">XP</th>
-                        <th className="px-4 py-3">RP</th>
+                        <th className="px-4 py-3">{t("place")}</th>
+                        <th className="px-4 py-3">{t("hands")}</th>
+                        <th className="px-4 py-3">{t("wins")}</th>
+                        <th className="px-4 py-3">{t("experience")}</th>
+                        <th className="px-4 py-3">{t("rankPoints")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -568,8 +581,8 @@ export default function MatchHistoryPageContent({
                             className="border-t border-red-950"
                           >
                             <td className="px-4 py-3 font-semibold">
-                              {formatPlace(place)}{" "}
-                              {history.playerNames[playerId] || "Unknown player"}
+                              {formatPlace(place, t)}{" "}
+                              {history.playerNames[playerId] || t("unknownPlayer")}
                             </td>
                             <td className="px-4 py-3">{stats?.playCount ?? 0}</td>
                             <td className="px-4 py-3">{stats?.winCount ?? 0}</td>
@@ -583,14 +596,14 @@ export default function MatchHistoryPageContent({
                 </div>
               ) : (
                 <p className="mt-3 text-yellow-500/75">
-                  No player results were recorded.
+                  {t("noPlayerResults")}
                 </p>
               )}
             </>
           )
         ) : (
           <p className="mt-6 text-yellow-500/75">
-            No completed match history is available in this browser session.
+            {t("noMatchHistorySession")}
           </p>
         )}
 

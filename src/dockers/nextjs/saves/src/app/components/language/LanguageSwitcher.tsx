@@ -1,42 +1,43 @@
 "use client";
 
-import {
-  useLanguage,
-  type Language,
-} from "./LanguageProvider";
+import { useLocale, useTranslations } from "next-intl";
+import { getLocale, isLanguage } from "./types";
+
+import type { Language } from "./types";
+
+type LanguageLabelKey = "english" | "Thai" | "chinese";
 
 const languageOptions: Array<{
   value: Language;
-  shortLabel: string;
-  fullLabel: string;
+  fullLabelKey: LanguageLabelKey;
   flag: string;
 }> = [
   {
     value: "en",
-    shortLabel: "EN",
-    fullLabel: "English",
+    fullLabelKey: "english",
     flag: "🇬🇧",
   },
   {
     value: "th",
-    shortLabel: "TH",
-    fullLabel: "ไทย",
+    fullLabelKey: "Thai",
     flag: "🇹🇭",
   },
   {
     value: "cn",
-    shortLabel: "中文",
-    fullLabel: "中文",
+    fullLabelKey: "chinese",
     flag: "🇨🇳",
   },
 ];
 
 export default function LanguageSwitcher() {
-  const {
-    language,
-    dictionary,
-    setLanguage,
-  } = useLanguage();
+  const locale = useLocale();
+  const t = useTranslations("language");
+  const language: Language =
+    locale === "zh-CN"
+      ? "cn"
+      : isLanguage(locale)
+        ? locale
+        : "en";
 
   const selectedLanguage =
     languageOptions.find(
@@ -57,21 +58,26 @@ export default function LanguageSwitcher() {
         htmlFor="language-selector"
         className="sr-only"
       >
-        {dictionary.language.select}
+        {t("select")}
       </label>
 
       <select
         id="language-selector"
         value={language}
-        aria-label={
-          dictionary.language.select
-        }
-        onChange={(event) =>
-          setLanguage(
-            event.target
-              .value as Language,
-          )
-        }
+        aria-label={t("select")}
+        onChange={(event) => {
+          const nextLanguage = event.target.value;
+
+          if (isLanguage(nextLanguage)) {
+            window.localStorage.setItem(
+              "transcend-language",
+              nextLanguage,
+            );
+            document.documentElement.lang =
+              getLocale(nextLanguage);
+            window.location.reload();
+          }
+        }}
         className="
           cursor-pointer
           appearance-none
@@ -94,7 +100,7 @@ export default function LanguageSwitcher() {
               value={option.value}
               className="bg-black text-white"
             >
-              {option.fullLabel}
+              {t(option.fullLabelKey)}
             </option>
           ),
         )}

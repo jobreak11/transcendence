@@ -26,6 +26,7 @@ type MainProfileProps = {
 export default function MainProfile({ profile }: MainProfileProps) {
   const tProfile = useTranslations("profile");
   const tCommon = useTranslations("common");
+  const tHistory = useTranslations("history");
   const formatter = useFormatter();
   const { tagId, createdAt, user_profile: details } = profile;
   const joinedDate = formatter.dateTime(new Date(createdAt), {
@@ -66,7 +67,7 @@ export default function MainProfile({ profile }: MainProfileProps) {
           message:
             error instanceof Error
               ? error.message
-              : "Unable to load player statistics.",
+              : tProfile("unableLoadPlayerStatistics"),
         });
       });
 
@@ -75,7 +76,7 @@ export default function MainProfile({ profile }: MainProfileProps) {
         if (!signal.aborted) setFriendList(data);
       })
       .catch(() => {
-        if (!signal.aborted) setFriendsError("Unable to load friends.");
+        if (!signal.aborted) setFriendsError(tProfile("unableLoadFriends"));
       });
 
     void getAboutTrophies(signal)
@@ -83,11 +84,11 @@ export default function MainProfile({ profile }: MainProfileProps) {
         if (!signal.aborted) setTrophies(data);
       })
       .catch(() => {
-        if (!signal.aborted) setTrophiesError("Unable to load trophies.");
+        if (!signal.aborted) setTrophiesError(tProfile("unableLoadTrophies"));
       });
 
     return () => controller.abort();
-  }, [tagId]);
+  }, [tagId, tProfile]);
 
   const statistics = stats.status === "success" ? stats.data : null;
 
@@ -113,7 +114,7 @@ export default function MainProfile({ profile }: MainProfileProps) {
         <div className="profile-details">
           <div className="responsive-table-wrap">
             {stats.status === "loading" && (
-              <p role="status">Loading player statistics…</p>
+              <p role="status">{tProfile("loadingPlayerStatistics")}</p>
             )}
 
             {stats.status === "error" && (
@@ -149,7 +150,7 @@ export default function MainProfile({ profile }: MainProfileProps) {
 
           <div>
             {tProfile("signature")}:{" "}
-            {details?.signature?.trim() || "No signature"}
+            {details?.signature?.trim() || tProfile("noSignatureValue")}
           </div>
         </div>
       </div>
@@ -160,13 +161,16 @@ export default function MainProfile({ profile }: MainProfileProps) {
 
           {friendsError && <p role="alert">{friendsError}</p>}
           {!friendList && !friendsError && (
-            <p role="status">Loading friends…</p>
+            <p role="status">{tProfile("loadingFriends")}</p>
           )}
           {friendList?.total === 0 && <p>{tCommon("nofriends")}</p>}
 
           <div className="iconspan flex flex-wrap gap-2">
             {friendList?.friends.map((friend) => {
-              const name = friend.displayName?.trim() || friend.tagId || "Player";
+              const name =
+                friend.displayName?.trim()
+                || friend.tagId
+                || tHistory("unknownPlayer");
               const avatar = (
                 <ProfileImage
                   className="h-full w-full"
@@ -179,7 +183,7 @@ export default function MainProfile({ profile }: MainProfileProps) {
                   key={friend.userId}
                   href={`/profile/${encodeURIComponent(friend.tagId)}`}
                   className="small-icon block"
-                  aria-label={`View ${name}'s profile`}
+                  aria-label={tProfile("viewProfile", { name })}
                   title={name}
                 >
                   {avatar}
@@ -198,7 +202,7 @@ export default function MainProfile({ profile }: MainProfileProps) {
 
           {trophiesError && <p role="alert">{trophiesError}</p>}
           {!trophies && !trophiesError && (
-            <p role="status">Loading trophies…</p>
+            <p role="status">{tProfile("loadingTrophies")}</p>
           )}
           {trophies?.length === 0 && <p>{tCommon("notrophies")}</p>}
 
@@ -231,7 +235,6 @@ export default function MainProfile({ profile }: MainProfileProps) {
 // import Link from "next/link";
 
 // import ProfileImage from "./ProfileImage";
-// import { useLanguage } from "../language/LanguageProvider";
 
 // import type {
 //   UserProfileResponse,
@@ -269,7 +272,6 @@ export default function MainProfile({ profile }: MainProfileProps) {
 //     profile.createdAt,
 //   ).toLocaleDateString();
 
-//   const { dictionary } = useLanguage();
 //   //player stats
  
 //   const tagId = profile.tagId;
