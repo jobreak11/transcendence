@@ -100,60 +100,60 @@ function formatTimestamp(dateInput?: string | Date): { timestamp: string; rawCre
 }
 
 export default function GlobalChat() {
-  const [isOpen, setIsOpen] = useState(false);
-  const pathname = usePathname();
-  const { socket, isConnected, accessToken } = useMainSocket();
-  const [isFriendsOpen, setIsFriendsOpen] = useState(false);
+	const [isOpen, setIsOpen] = useState(false);
+	const pathname = usePathname();
+	const { socket, isConnected, accessToken } = useMainSocket();
+	const [isFriendsOpen, setIsFriendsOpen] = useState(false);
 
-  const [rooms, setRooms] = useState<ChatRoom[]>([PUBLIC_ROOM]);
-  const [friends, setFriends] = useState<any[]>([]);
-  const [userNames, setUserNames] = useState<Record<string, string>>({});
-  const [userTagId, setUserTagId] = useState<Record<string, string>>({});
-  const [messages, setMessages] = useState<UnifiedMessage[]>([]);
-  const [activeFilter, setActiveFilter] = useState<string>('public');
-  const [activeSendRoomId, setActiveSendRoomId] = useState<string>('public');
-  const [inputText, setInputText] = useState<string>('');
-  const [autoScroll] = useState<boolean>(true);
-  const [loadingDmTarget, setLoadingDmTarget] = useState<string | null>(null);
+	const [rooms, setRooms] = useState<ChatRoom[]>([PUBLIC_ROOM]);
+	const [friends, setFriends] = useState<any[]>([]);
+	const [userNames, setUserNames] = useState<Record<string, string>>({});
+	const [userTagId, setUserTagId] = useState<Record<string, string>>({});
+	const [messages, setMessages] = useState<UnifiedMessage[]>([]);
+	const [activeFilter, setActiveFilter] = useState<string>('public');
+	const [activeSendRoomId, setActiveSendRoomId] = useState<string>('public');
+	const [inputText, setInputText] = useState<string>('');
+	const [autoScroll] = useState<boolean>(true);
+	const [loadingDmTarget, setLoadingDmTarget] = useState<string | null>(null);
 
-  const chatContainerRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const loadedHistoryRooms = useRef<Set<string>>(new Set());
-  const roomsRef = useRef<ChatRoom[]>(rooms);
-  const fetchedUserIds = useRef<Set<string>>(new Set());
-  const fetchedTagIds = useRef<Set<string>>(new Set());
-  const router = useRouter();
+	const chatContainerRef = useRef<HTMLDivElement>(null);
+	const inputRef = useRef<HTMLInputElement>(null);
+	const loadedHistoryRooms = useRef<Set<string>>(new Set());
+	const roomsRef = useRef<ChatRoom[]>(rooms);
+	const fetchedUserIds = useRef<Set<string>>(new Set());
+	const fetchedTagIds = useRef<Set<string>>(new Set());
+	const router = useRouter();
 
-  const handleEmojiClick = (emoji: string) => {
-    if (!isConnected) return;
-    setInputText((prev) => prev + emoji);
-    inputRef.current?.focus();
-  };
+	const handleEmojiClick = (emoji: string) => {
+	if (!isConnected) return;
+	setInputText((prev) => prev + emoji);
+	inputRef.current?.focus();
+	};
 
-  
-  useEffect(() => {
-    roomsRef.current = rooms;
-  }, [rooms]);
 
-  const getAuthHeaders = useCallback((): HeadersInit => {
-    return accessToken ? { Authorization: `Bearer ${accessToken}` } : {};
-  }, [accessToken]);
+	useEffect(() => {
+	roomsRef.current = rooms;
+	}, [rooms]);
 
-  const resolveFriendName = useCallback(
-    (item: any): string => {
-      if (!item) return 'Unknown';
-      const uid = resolveFriendUserId(item);
-      return (
-         (uid && userNames[uid]) ||
-        item.displayName ||
-        item.username ||
-        item.name ||
-        item.friend?.username ||
-        (uid ? uid.slice(0, 8) : 'Unknown')
-      );
-    },
-    [userNames]
-  );
+	const getAuthHeaders = useCallback((): HeadersInit => {
+	return accessToken ? { Authorization: `Bearer ${accessToken}` } : {};
+	}, [accessToken]);
+
+	const resolveFriendName = useCallback(
+	(item: any): string => {
+		if (!item) return 'Unknown';
+		const uid = resolveFriendUserId(item);
+		return (
+			(uid && userNames[uid]) ||
+		item.displayName ||
+		item.username ||
+		item.name ||
+		item.friend?.username ||
+		(uid ? uid.slice(0, 8) : 'Unknown')
+		);
+	},
+	[userNames]
+	);
 
   const fetchUserProfileName = useCallback(
     async (userId: string) => {
@@ -219,7 +219,7 @@ export default function GlobalChat() {
           console.error(`Failed to fetch history for room ${roomId}: ${res.status} ${errorMsg}`);
           return null;
         }
-        
+ 
         const data = (await res.json()) as ChatMessageDto[];
         if (!Array.isArray(data)) return null;
 
@@ -549,7 +549,7 @@ export default function GlobalChat() {
 
 			<button 
 		type="button"
-		className="flex h-full shrink-0 items-center justify-center border-l border-[#1D1D1D] px-3 hover:bg-[#B23441] sm:hidden"
+		className="flex h-full shrink-0 items-center justify-center border-l border-[#1D1D1D] px-3 hover:bg-[#B23441]"
 		onClick={() => setIsFriendsOpen((open) => !open)}
 		aria-expanded={isFriendsOpen}
 	>👥</button>
@@ -671,7 +671,6 @@ export default function GlobalChat() {
             {/* กล่องพิมพ์ข้อความด้านล่าง */}
             <form
               onSubmit={handleSend}
-            //   className="h-12 w-full px-6 pb-6 pt-2 flex items-center gap-4 shrink-0"
 				className="h-auto min-h-12 px-2 py-2 sm:px-6 pb-[env(safe-area-inset-bottom)]"
             >
               {/* ตัวเลือกห้องส่งข้อความ */}
@@ -699,7 +698,7 @@ export default function GlobalChat() {
                   onChange={(e) => setInputText(e.target.value)}
                   placeholder={isConnected ? 'Type a message...' : 'Connecting to chat...'}
                   disabled={!isConnected}
-                  className="bg-transparent flex-1 outline-none text-white/70 text-sm placeholder:text-white/30"
+                  className="bg-transparent flex-1 flex-col text-wrap w-full outline-none text-white/70 text-sm placeholder:text-white/30"
                 />
                 <button
                   type="submit"
@@ -740,11 +739,9 @@ export default function GlobalChat() {
           </div>
 
           {/* พื้นที่ Sidebar สีแดงด้านขวา */}
-          {/* <div className="w-[140px] sm:w-[170px] h-full bg-[#B23441] flex flex-col shrink-0 overflow-y-auto"> */}
-			{/* <div className="hidden sm:flex sm:w-[170px] h-full bg-[#B23441] flex flex-col shrink-0 overflow-y-auto"> */}
 			<div className={`
     absolute right-0 top-12 z-30 h-[calc(100%-3rem)] w-[220px]
-    bg-[#B23441] overflow-y-auto sm:relative sm:top-0 sm:flex sm:h-full sm:w-[170px]
+    bg-[#B23441] overflow-y-auto sm:relative sm:top-0 sm:h-full sm:w-[170px]
     ${isFriendsOpen ? "flex" : "hidden"}
   `}>
 
