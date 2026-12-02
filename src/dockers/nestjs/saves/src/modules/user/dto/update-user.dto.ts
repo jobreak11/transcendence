@@ -1,5 +1,5 @@
 import { PartialType, PickType, OmitType, IntersectionType, ApiProperty} from '@nestjs/swagger';
-import { CreateUserDto } from './create-user.dto.js';
+import { CreateUserDto, passwordSchema } from './create-user.dto.js';
 import z, { object } from 'zod';
 import { userSchema } from '../../../infrastructure/drizzle/schema/users/users.schema.js';
 import { userProfileSchema } from '../../../infrastructure/drizzle/schema/user_profiles/user_profiles.schema.js';
@@ -7,8 +7,7 @@ import { UserProfileDto } from '../../../infrastructure/drizzle/schema/user_prof
 import { UserDto } from '../../../infrastructure/drizzle/schema/users/user.dto.js';
 
 export const updateUserSchema = z.object({
-  // ...userSchema.update.pick({password: true}).shape,
-  password: z.string().min(8).optional(),
+  password: passwordSchema().optional(),
   user_profile: z.object({...userProfileSchema.update.omit({userId: true, avatarUrl: true}).shape, avatarUrl: z.url().nullish()}).optional()
 }).strict()
 

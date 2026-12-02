@@ -1,26 +1,18 @@
 "use client";
 
-import {
-  useEffect,
-  useState,
-} from "react";
-
-import type {
-  ChangeEvent,
-  ComponentProps,
-} from "react";
-
+import { useEffect, useState } from "react";
+import type { ChangeEvent, ComponentProps } from "react";
 import ProfileImage from "./ProfileImage";
-
 import {
   PRONOUN_OPTIONS,
   getMyTitles,
   updateMyProfile,
   uploadProfilePicture,
+  updateUserSchema,
   type PronounType,
   type PokerCardTheme,
   type UserTitleDto,
-  // type UpdateUserProfileRequest,
+  type UpdateUserRequest,
   type UserProfileUpdateFields,
   type UserProfileResponse,
 } from "../../../lib/profile-api";
@@ -30,10 +22,7 @@ import { useRouter } from "next/navigation";
 
 type AccountSettingsProps = {
   profile: UserProfileResponse;
-
-  onSaved: (
-    profile: UserProfileResponse,
-  ) => void;
+  onSaved: (profile: UserProfileResponse) => void;
 };
 
 type ProfileDraft = {
@@ -42,34 +31,25 @@ type ProfileDraft = {
   activeTitleId: string;
   cardTheme: PokerCardTheme;
   signature: string;
+  newPassword: string;
+  confirmPassword: string;
 };
 
 /*
  * Derive the submit event type directly from
  * React's <form> component.
  */
-type FormSubmitHandler = NonNullable<
-  ComponentProps<"form">["onSubmit"]
->;
+type FormSubmitHandler = NonNullable<ComponentProps<"form">["onSubmit"]>;
 
-function createDraft(
-  profile: UserProfileResponse,
-): ProfileDraft {
+function createDraft(profile: UserProfileResponse): ProfileDraft {
   return {
-    displayName:
-      profile.user_profile?.displayName ?? "",
-
-    pronoun:
-      profile.user_profile?.pronoun ?? "",
-
-    activeTitleId:
-      profile.user_profile?.activeTitleId ?? "",
-
-    cardTheme:
-      profile.user_profile?.cardTheme ?? "standard",
-
-    signature:
-      profile.user_profile?.signature ?? "",
+    displayName: profile.user_profile?.displayName ?? "",
+    pronoun: profile.user_profile?.pronoun ?? "",
+    activeTitleId: profile.user_profile?.activeTitleId ?? "",
+    cardTheme: profile.user_profile?.cardTheme ?? "standard",
+    signature: profile.user_profile?.signature ?? "",
+    newPassword: "",
+    confirmPassword: "",
   };
 }
 
@@ -84,19 +64,16 @@ export default function AccountSettings({
   const [draft, setDraft] = useState<ProfileDraft>(() =>
     createDraft(profile),
   );
-
   const [userTitles, setUserTitles] = useState<UserTitleDto[]>([]);
   const [message, setMessage] = useState("");
   const [isMessageError, setIsMessageError] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
-
   const isBusy = isSaving || isUploading;
 
   const hasAdminRole = ["admin", "sysadmin", "system_admin"].includes(
     profile.role?.toLowerCase() ?? "",
   );
-
   const [isAdmin, setIsAdmin] = useState<boolean>(hasAdminRole);
 
   /*
@@ -137,41 +114,50 @@ export default function AccountSettings({
    * or a failed status (e.g., 401/403) if validation fails.
    */
   useEffect(() => {
-  if (hasAdminRole) {
-    setIsAdmin(true);
-    return;
-  }
+    if (hasAdminRole) {
+      setIsAdmin(true);
+      return;
+    }
 
-  const controller = new AbortController();
+    const controller = new AbortController();
 
-  async function checkAdminStatus() {
-    try {
-      const response = await fetch("/api/auth/admin/check", {
-        method: "GET",
-        credentials: "include",
-        cache: "no-store", // Prevent browser from caching a previous 401/403
-        signal: controller.signal,
-      });
+    async function checkAdminStatus() {
+      try {
+        const response = await fetch("/api/auth/admin/check", {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+          signal: controller.signal,
+        });
 
-      setIsAdmin(response.ok);
-    } catch (error) {
-      if ((error as Error).name !== "AbortError") {
-        setIsAdmin(false);
+        setIsAdmin(response.ok);
+      } catch (error) {
+        if ((error as Error).name !== "AbortError") {
+          setIsAdmin(false);
+        }
       }
     }
-  }
 
-  checkAdminStatus();
+    checkAdminStatus();
 
-  return () => {
-    controller.abort();
-  };
-}, [hasAdminRole]);
+    return () => {
+      controller.abort();
+    };
+  }, [hasAdminRole]);
 
   const handleSubmit: FormSubmitHandler = async (event) => {
     event.preventDefault();
 
     if (isBusy) {
+      return;
+    }
+
+    // 1. Check password confirmation if user typed in either password field
+    const isUpdatingPassword =
+      draft.newPassword.length > 0 || draft.confirmPassword.length > 0;
+
+    if (isUpdatingPassword && draft.newPassword !== draft.confirmPassword) {
+      setMessage("Passwords do not match.");
       return;
     }
 
@@ -191,35 +177,55 @@ export default function AccountSettings({
     }
 
     /*
-     * Compare the draft with the original profile.
-     * Only send properties that actually changed.
+     * 2. Compare the draft with the original profile.
+     * Only include properties that actually changed.
      */
     const originalDraft = createDraft(profile);
-    const requestBody: UserProfileUpdateFields = {};
+    const profileChanges: UserProfileUpdateFields = {};
 
     if (displayName !== originalDraft.displayName.trim()) {
-      requestBody.displayName = displayName || null;
+      profileChanges.displayName = displayName || null;
     }
 
     if (draft.pronoun !== originalDraft.pronoun) {
-      requestBody.pronoun = draft.pronoun || null;
+      profileChanges.pronoun = draft.pronoun || null;
     }
 
     if (draft.activeTitleId !== originalDraft.activeTitleId) {
-      requestBody.activeTitleId = draft.activeTitleId || null;
+      profileChanges.activeTitleId = draft.activeTitleId || null;
     }
 
     if (draft.cardTheme !== originalDraft.cardTheme) {
-      requestBody.cardTheme = draft.cardTheme;
+      profileChanges.cardTheme = draft.cardTheme;
     }
 
     if (signature !== originalDraft.signature.trim()) {
-      requestBody.signature = signature || null;
+      profileChanges.signature = signature || null;
     }
 
-    if (Object.keys(requestBody).length === 0) {
+    const requestBody: UpdateUserRequest = {};
+
+    if (Object.keys(profileChanges).length > 0) {
+      requestBody.user_profile = profileChanges;
+    }
+
+    if (isUpdatingPassword) {
+      requestBody.password = draft.newPassword;
+    }
+
+        if (Object.keys(requestBody).length === 0) {
       setMessage(t("profile.noChangesToSave"));
       setIsMessageError(false);
+      return;
+    }
+
+    // 3. Perform Frontend Zod Validation before calling the backend
+    const validationResult = updateUserSchema.safeParse(requestBody);
+    if (!validationResult.success) {
+      const errorMessages = validationResult.error.issues
+        .map((issue) => issue.message)
+        .join(" ");
+      setMessage(errorMessages || "Invalid input.");
       return;
     }
 
@@ -229,16 +235,21 @@ export default function AccountSettings({
 
     try {
       if (process.env.NODE_ENV === "development") {
-        console.log("Profile update request:", requestBody);
+        console.log("Profile update request:", validationResult.data);
       }
 
-      const updatedProfile = await updateMyProfile(requestBody);
-
+      const updatedProfile = await updateMyProfile(validationResult.data);
       onSaved(updatedProfile);
+
+      setDraft((current) => ({
+        ...current,
+        newPassword: "",
+        confirmPassword: "",
+      }));
+
       setMessage(t("profile.changesSaved"));
     } catch (error) {
       console.error("Profile update failed:", error);
-
       setMessage(
         error instanceof Error
           ? error.message
@@ -250,9 +261,7 @@ export default function AccountSettings({
     }
   };
 
-  async function handleImageChange(
-    event: ChangeEvent<HTMLInputElement>,
-  ) {
+  async function handleImageChange(event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget;
     const file = input.files?.[0];
 
@@ -261,7 +270,6 @@ export default function AccountSettings({
     }
 
     const acceptedImageTypes = ["image/png", "image/jpeg"];
-
     if (!acceptedImageTypes.includes(file.type)) {
       setMessage(t("profile.selectValidProfilePicture"));
       setIsMessageError(true);
@@ -270,7 +278,6 @@ export default function AccountSettings({
     }
 
     const maximumFileSize = 5 * 1024 * 1024;
-
     if (file.size > maximumFileSize) {
       setMessage(t("profile.profilePictureTooLarge"));
       setIsMessageError(true);
@@ -284,12 +291,10 @@ export default function AccountSettings({
 
     try {
       const updatedProfile = await uploadProfilePicture(file);
-
       onSaved(updatedProfile);
       setMessage(t("profile.profilePictureUpdated"));
     } catch (error) {
       console.error("Profile picture upload failed:", error);
-
       setMessage(
         error instanceof Error
           ? error.message
@@ -304,10 +309,7 @@ export default function AccountSettings({
 
   return (
     <section className="content active">
-      <form
-        className="blogbox profile-card"
-        onSubmit={handleSubmit}
-      >
+      <form className="blogbox profile-card" onSubmit={handleSubmit}>
         <div className="profile-image-editor">
           <ProfileImage
             className="large-profile-image"
@@ -320,9 +322,7 @@ export default function AccountSettings({
             title={t("profile.changeProfilePicture")}
             aria-disabled={isBusy}
           >
-            <span aria-hidden="true">
-              {isUploading ? "…" : "⚙"}
-            </span>
+            <span aria-hidden="true">{isUploading ? "…" : "⚙"}</span>
 
             <span className="sr-only">
               {isUploading
@@ -373,9 +373,7 @@ export default function AccountSettings({
                 onChange={(event) => {
                   setDraft((current) => ({
                     ...current,
-                    pronoun: event.target.value as
-                      | PronounType
-                      | "",
+                    pronoun: event.target.value as PronounType | "",
                   }));
                   setMessage("");
                   setIsMessageError(false);
@@ -429,8 +427,7 @@ export default function AccountSettings({
                 onChange={(event) => {
                   setDraft((current) => ({
                     ...current,
-                    cardTheme:
-                      event.target.value as PokerCardTheme,
+                    cardTheme: event.target.value as PokerCardTheme,
                   }));
                   setMessage("");
                   setIsMessageError(false);
@@ -448,6 +445,42 @@ export default function AccountSettings({
             <div>
               {t("profile.email")}: {profile.email}
             </div>
+
+            <label>
+              New Password:{" "}
+              <input
+                type="password"
+                value={draft.newPassword}
+                maxLength={200}
+                autoComplete="new-password"
+                disabled={isBusy}
+                onChange={(event) => {
+                  setDraft((current) => ({
+                    ...current,
+                    newPassword: event.target.value,
+                  }));
+                  setMessage("");
+                }}
+              />
+            </label>
+
+            <label>
+              Confirm New Password:{" "}
+              <input
+                type="password"
+                value={draft.confirmPassword}
+                maxLength={200}
+                autoComplete="new-password"
+                disabled={isBusy}
+                onChange={(event) => {
+                  setDraft((current) => ({
+                    ...current,
+                    confirmPassword: event.target.value,
+                  }));
+                  setMessage("");
+                }}
+              />
+            </label>
           </div>
 
           <br />
@@ -523,3 +556,4 @@ export default function AccountSettings({
     </section>
   );
 }
+

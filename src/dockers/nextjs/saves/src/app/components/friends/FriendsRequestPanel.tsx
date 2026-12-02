@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-
 import {
   acceptFriendRequest,
   getFriendData,
@@ -25,6 +24,10 @@ type SenderDetails = {
   displayName: string | null;
 };
 
+type FriendRequestsPanelProps = {
+  onRequestHandled?: () => void;
+};
+
 function getSenderTagId(request: SenderRecord): string | undefined {
   const tagId = request.tagId?.trim();
   if (tagId) return tagId;
@@ -34,7 +37,9 @@ function getSenderTagId(request: SenderRecord): string | undefined {
   return /^\d{6}_\d{4}$/.test(userId) ? userId : undefined;
 }
 
-export default function FriendRequestsPanel() {
+export default function FriendRequestsPanel({
+  onRequestHandled,
+}: FriendRequestsPanelProps) {
   const [friendData, setFriendData] = useState<FriendData | null>(null);
   const [senders, setSenders] = useState<Record<string, SenderDetails>>({});
   const [error, setError] = useState("");
@@ -46,7 +51,6 @@ export default function FriendRequestsPanel() {
 
     async function loadSender(request: SenderRecord) {
       const tagId = getSenderTagId(request);
-
       try {
         const profile = tagId
           ? await getPublicProfileByTagId(tagId, signal)
@@ -61,9 +65,12 @@ export default function FriendRequestsPanel() {
             displayName: profile.user_profile?.displayName?.trim() || null,
           },
         }));
-      } catch (error) {
+      } catch (err) {
         if (!signal.aborted) {
-          console.warn("Could not load the friend request sender's profile.", error);
+          console.warn(
+            "Could not load the friend request sender's profile.",
+            err,
+          );
         }
       }
     }
@@ -77,16 +84,15 @@ export default function FriendRequestsPanel() {
 
         for (const request of data.receivedRequests) {
           const sender: SenderRecord = request;
-
           if (!getSenderTagId(sender) || !sender.displayName?.trim()) {
             void loadSender(sender);
           }
         }
-      } catch (error) {
+      } catch (err) {
         if (!signal.aborted) {
           setError(
-            error instanceof Error
-              ? error.message
+            err instanceof Error
+              ? err.message
               : "Unable to load friend requests.",
           );
         }
@@ -94,6 +100,7 @@ export default function FriendRequestsPanel() {
     }
 
     void loadFriends();
+
     return () => controller.abort();
   }, []);
 
@@ -104,19 +111,18 @@ export default function FriendRequestsPanel() {
     setError("");
 
     try {
+      const senderTagId = senders[userId]?.tagId;
       if (action === "accept") {
-        await acceptFriendRequest(userId);
+        await acceptFriendRequest(userId, senderTagId);
       } else {
-        await rejectFriendRequest(userId);
+        await rejectFriendRequest(userId, senderTagId);
       }
 
       setFriendData((current) => {
         if (!current) return current;
-
         const handledRequest = current.receivedRequests.find(
           (request) => request.userId === userId,
         );
-
         return {
           ...current,
           receivedRequests: current.receivedRequests.filter(
@@ -131,11 +137,13 @@ export default function FriendRequestsPanel() {
               : current.acceptedFriends,
         };
       });
-    } catch (error) {
+
+      if (action === "accept") {
+        onRequestHandled?.();
+      }
+    } catch (err) {
       setError(
-        error instanceof Error
-          ? error.message
-          : `Unable to ${action} request.`,
+        err instanceof Error ? err.message : `Unable to ${action} request.`,
       );
     } finally {
       setProcessingUserId(null);
@@ -170,7 +178,6 @@ export default function FriendRequestsPanel() {
                 record.displayName?.trim() ||
                 tagId ||
                 "Player";
-
               const isBusy = processingUserId !== null;
 
               return (
@@ -200,7 +207,6 @@ export default function FriendRequestsPanel() {
                     >
                       Accept
                     </button>
-
                     <button
                       type="button"
                       className="rounded-md border border-zinc-500 px-3 py-1.5 text-sm font-semibold text-zinc-200 hover:bg-white/10 disabled:opacity-50"

@@ -1119,16 +1119,16 @@ function LobbyRoomPageContent() {
                     <div>
                       <dt className="sr-only">{t("status")}</dt>
                       <dd>
-                        {t("statusLabel", {
-                          status: lobby.details.roomStatus === "WAITING"
-                            ? t("roomStatusWaiting")
-                            : lobby.details.roomStatus === "PLAYING"
-                              ? t("roomStatusPlaying")
-                              : lobby.details.roomStatus === "CLOSED"
-                                ? t("roomStatusClosed")
-                                : t("roomStatusUnknown"),
-                        })}
-                      </dd>
+  {t("statusLabel", {
+    status: lobby.details.roomStatus === "WAITING"
+      ? t("roomStatusWaiting")
+      : lobby.details.roomStatus === "PLAYING"
+        ? t("roomStatusPlaying")
+        : lobby.details.roomStatus === "UNAVAILABLE"
+          ? t("roomStatusClosed")
+          : t("roomStatusUnknown"),
+  })}
+</dd>
                     </div>
                     <div>
                       <dt className="sr-only">{t("host")}</dt>

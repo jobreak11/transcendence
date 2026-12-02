@@ -10,10 +10,8 @@ import { cookies } from "next/headers";
 
 export async function Signup(
   state: FormState,
-  formData: FormData ): Promise<FormState> {
-
-  //const delay = await new Promise((resolve) => setTimeout(resolve, 3000));
-
+  formData: FormData
+): Promise<FormState> {
   const fields = {
     displayName: formData.get('displayName')?.toString() ?? '',
     email: formData.get('email')?.toString() ?? '',
@@ -21,7 +19,8 @@ export async function Signup(
 
   const validationFields = SignupFormSchema.safeParse({
     ...fields,
-    password: formData.get('password'),
+    password: formData.get('password')?.toString() ?? '',
+    confirmPassword: formData.get('confirmPassword')?.toString() ?? '',
   });
 
   if (!validationFields.success) {
@@ -31,11 +30,13 @@ export async function Signup(
     };
   }
 
-  const payload: CreateUserDto = validationFields.data;
+  // Exclude confirmPassword before sending to backend (.strict() schema)
+  const { confirmPassword, ...payload }: CreateUserDto & { confirmPassword?: string } = validationFields.data;
+
   console.log({
     message: "/auth/signup",
-    payload: payload
-  })
+    payload: payload,
+  });
 
   let response: Response;
   try {
@@ -45,28 +46,57 @@ export async function Signup(
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(payload),
-    })
+    });
   } catch (error) {
     console.log(`Failed to connect to backend: ${BACKEND_URL}`, error);
-    return ({
+    return {
       message: "failed to connect to backend service",
-    })
+      fields,
+    };
   }
 
   if (response.ok) {
-
     const callbackUrl = (formData.get('callbackUrl') as string) || '/';
-    const safeCallbackUrl = (!callbackUrl.startsWith('//') && callbackUrl.startsWith('/')) ? callbackUrl : DEFAULT_LANDING_PAGE_URL;
-
+    const safeCallbackUrl =
+      !callbackUrl.startsWith('//') && callbackUrl.startsWith('/')
+        ? callbackUrl
+        : DEFAULT_LANDING_PAGE_URL;
     redirect(`/auth/signin?callbackUrl=${encodeURIComponent(safeCallbackUrl)}`);
-  }
-  else {
-    return ({
-      message: response.status === 409 ? 'The user is already exist!' : response.statusText
-    })
-  }
+  } else {
+    if (response.status === 409) {
+      return {
+        message: 'The user is already exist!',
+        fields,
+      };
+    }
 
+    // Parse backend 400 Bad Request (Zod treeifyError format)
+    try {
+      const errorData = await response.json();
+      if (errorData?.errors) {
+        return {
+          message: errorData.message || 'Validation Failed.',
+          error: errorData.errors,
+          fields,
+        };
+      }
+      if (errorData?.message) {
+        return {
+          message: errorData.message,
+          fields,
+        };
+      }
+    } catch {
+      // Fallback if response body is not valid JSON
+    }
+
+    return {
+      message: response.statusText || 'Something went wrong.',
+      fields,
+    };
+  }
 }
+
 
 export async function signIn(
   state: FormState,

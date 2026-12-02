@@ -469,6 +469,17 @@
   },
 
  "tournament": {
+    "tournamentName": "ชื่อทัวร์นาเมนต์",
+    "registrationEnds": "เวลาปิดรับสมัคร",
+    "maxPlayer": "จำนวนผู้เล่นสูงสุด",
+    "optional": "ไม่บังคับ",
+    "createTournament": "สร้างทัวร์นาเมนต์",
+    "participants": "ผู้เข้าแข่งขัน",
+    "closeRegisterNow": "ปิดรับสมัครทันที",
+    "description": "เมื่อปิดรับสมัคร ระบบจะสุ่มจัดผู้เล่นลงโต๊ะ โต๊ะจะเปิดทันทีและเริ่มนับถอยหลัง 1 นาทีก่อนเล่นไพ่ตาแรก",
+    "unregister": "ยกเลิกการสมัคร",
+    "tournamentFull": "ทัวร์นาเมนต์เต็มแล้ว",
+    "enterMyTable": "เข้าโต๊ะ",
     "status": "สถานะ",
     "registrationDate": "ระยะเวลารับสมัคร",
     "competitionDate": "ระยะเวลาการแข่งขัน",

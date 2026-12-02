@@ -467,6 +467,17 @@
   },
 
   "tournament": {
+    "tournamentName": "Tournament Name",
+    "registrationEnds": "Registration ends",
+    "maxPlayer": "Max Player",
+    "optional": "Optional",
+    "createTournament": "Create Tournament",
+    "participants": "Participants",
+    "closeRegisterNow": "Close Register Now",
+    "description": "When registration closes, players will be shuffled into tables. Tables open immediately, with a one-minute countdown before the first hand.",
+    "unregister": "unregister",
+    "tournamentFull": "Tournament is full",
+    "enterMyTable": "Enter my table",
     "status": "Status",
     "registrationDate": "Registration Date",
     "competitionDate": "Competition Date",
