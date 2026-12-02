@@ -3,7 +3,7 @@
 import Link from "next/link";
 
 import LanguageSwitcher from "../language/LanguageSwitcher";
-import { useLanguage } from "../language/LanguageProvider";
+import { useTranslations } from "next-intl";
 
 import type {
   ProfileTab,
@@ -41,22 +41,21 @@ export default function ProfileHeader({
   activeTab,
   onTabChange,
 }: ProfileHeaderProps) {
-  const { dictionary } =
-    useLanguage();
+  const t = useTranslations();
 
   const tabLabels:
     Record<ProfileTab, string> = {
       main:
-        dictionary.navigation.about,
+        t("navigation.about"),
 
       statistics:
-        dictionary.navigation.statistics,
+        t("navigation.statistics"),
 
       history:
-        dictionary.navigation.history,
+        t("navigation.history"),
 
       settings:
-        dictionary.navigation.settings,
+        t("navigation.settings"),
     };
 
   return (
@@ -71,7 +70,7 @@ export default function ProfileHeader({
 
           <div className="goldfont user-title">
             {profile.titleName ??
-              "No active title"}
+              t("profile.noActiveTitle")}
           </div>
         </div>
 
@@ -81,13 +80,13 @@ export default function ProfileHeader({
             href="/lobby"
             className="red-button play-button text-lg"
           >
-            {dictionary.common.lobby}
+            {t("common.lobby")}
           </Link>
 
           <LanguageSwitcher />
           <form action={signOut} className="inline">
             <button type="submit" className="inline appearance-none border-0 bg-transparent p-0 font-[inherit] leading-[inherit] text-left text-[clamp(14px,calc(0.2vw+1rem),22px)] text-white underline whitespace-nowrap cursor-pointer max-[800px]:text-sm">
-              {dictionary.common.logout}
+              {t("common.logout")}
              </button>
           </form>
         </div>
@@ -95,7 +94,7 @@ export default function ProfileHeader({
 
       <nav
         className="bartab"
-        aria-label="Profile sections"
+        aria-label={t("profile.profileSections")}
       >
         {tabs.map((tab) => (
           <button

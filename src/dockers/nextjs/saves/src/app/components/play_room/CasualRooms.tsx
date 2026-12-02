@@ -9,7 +9,7 @@ import RoomRow from "./RoomRow";
 import type { GetLobbyPublicDto } from "../../../types/dto";
 import type { JoinRole, Room } from "../../../lib/types";
 import { useMainSocket } from "../../(protected)/_context/useMainSocket";
-import { useLanguage } from "../language/LanguageProvider";
+import { useTranslations } from "next-intl";
 
 const inputStyles =
   "max-w-full rounded-md border border-[#666] bg-[#2a2a2a] px-2.5 py-1 text-white outline-none focus:ring-2 focus:ring-red-600";
@@ -49,7 +49,7 @@ export default function CasualRooms() {
   const [isJoining, setIsJoining] = useState(false);
   const [message, setMessage] = useState("");
 
-  const {dictionary} = useLanguage();
+  const t = useTranslations();
 
   const loadRooms = useCallback(async () => {
     setIsLoadingRooms(true);
@@ -69,12 +69,14 @@ export default function CasualRooms() {
           && "message" in body
           && typeof body.message === "string"
             ? body.message
-            : `Could not load lobbies (${response.status}).`;
+            : t("lobby.couldNotLoadLobbiesWithStatus", {
+                status: response.status,
+              });
         throw new Error(errorMessage);
       }
 
       if (!Array.isArray(body)) {
-        throw new Error("The server returned an invalid lobby list.");
+        throw new Error(t("lobby.lobbyInvalidList"));
       }
 
       let joinedBody: unknown = [];
@@ -87,13 +89,15 @@ export default function CasualRooms() {
             && "message" in joinedBody
             && typeof joinedBody.message === "string"
               ? joinedBody.message
-              : `Could not load your lobbies (${joinedResponse.status}).`;
+              : t("lobby.couldNotLoadYourLobbiesWithStatus", {
+                  status: joinedResponse.status,
+                });
           throw new Error(errorMessage);
         }
       }
 
       if (!isLobbyIdList(joinedBody)) {
-        throw new Error("The server returned an invalid list of joined lobbies.");
+        throw new Error(t("lobby.joinedLobbyInvalidList"));
       }
 
       const lobbyList = body as GetLobbyPublicDto[];
@@ -116,12 +120,12 @@ export default function CasualRooms() {
       );
     } catch (error) {
       setRoomsError(
-        error instanceof Error ? error.message : "Could not load lobbies.",
+        error instanceof Error ? error.message : t("lobby.unableLoadLobbies"),
       );
     } finally {
       setIsLoadingRooms(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     if (isConnected) {
@@ -135,7 +139,7 @@ export default function CasualRooms() {
 
   async function handleLobbyCreated(lobbyPinId: string) {
     setIsCreatingRoom(false);
-    setMessage(`Lobby ${lobbyPinId} created.`);
+    setMessage(t("lobby.lobbyCreated", { id: lobbyPinId }));
     await loadRooms();
   }
 
@@ -144,13 +148,15 @@ export default function CasualRooms() {
       <section className="flex flex-col">
         <div className="mt-[3vh] flex h-fit w-[90vw] flex-col self-center bg-[rgba(42,42,42,0.75)] p-[1%] max-[800px]:w-[94vw] max-[800px]:p-[3%]">
           <div className="flex items-center justify-between gap-4 border-b-2 border-white pb-3 max-[520px]:flex-col max-[520px]:items-stretch">
-            <h1 className="text-xl font-bold text-white">Create a new lobby</h1>
+            <h1 className="text-xl font-bold text-white">
+              {t("lobby.createNewLobby")}
+            </h1>
             <button
               type="button"
               className={redButtonStyles}
               onClick={() => setIsCreatingRoom(false)}
             >
-              Back to lobby list
+              {t("lobby.backToLobbyList")}
             </button>
           </div>
           <CasualRoomForm onCreated={handleLobbyCreated} />
@@ -193,7 +199,9 @@ export default function CasualRooms() {
           && "message" in body
           && typeof body.message === "string"
             ? body.message
-            : `Could not join lobby (${response.status}).`;
+            : t("lobby.couldNotJoinLobbyWithStatus", {
+                status: response.status,
+              });
         throw new Error(errorMessage);
       }
 
@@ -201,7 +209,7 @@ export default function CasualRooms() {
       jumpIntoRoom(room);
     } catch (error) {
       const errorMessage =
-        error instanceof Error ? error.message : "Could not join this lobby.";
+        error instanceof Error ? error.message : t("lobby.unableJoinLobby");
       setJoinError(errorMessage);
       setMessage(errorMessage);
     } finally {
@@ -218,7 +226,11 @@ export default function CasualRooms() {
     const found = rooms.find(
       (room) => room.id.toLowerCase() === roomId.trim().toLowerCase(),
     );
-    setMessage(found ? `Room hosted by ${found.host} found.` : "Room not found.");
+    setMessage(
+      found
+        ? t("lobby.roomHostedFound", { host: found.host })
+        : t("lobby.roomNotFound"),
+    );
   }
 
   return (
@@ -228,10 +240,10 @@ export default function CasualRooms() {
         onSubmit={searchRoom}
       >
         <div className="flex items-center bg-[rgba(42,42,42,0.75)] p-[1vw] max-[800px]:px-4 max-[800px]:py-3">
-          {dictionary.lobby.room}
+          {t("lobby.room")}
         </div>
         <div className="flex items-center gap-4 bg-[rgba(29,29,29,0.85)] p-[1vw] pl-[5%] max-[800px]:flex-wrap max-[800px]:px-4 max-[800px]:py-3">
-          <label htmlFor="playroom">{dictionary.lobby.searchById}:</label>
+          <label htmlFor="playroom">{t("lobby.searchById")}:</label>
           <input
             id="playroom"
             value={roomId}
@@ -239,7 +251,7 @@ export default function CasualRooms() {
             className={inputStyles}
           />
           <button className={redButtonStyles} type="submit">
-            {dictionary.lobby.search}
+            {t("lobby.search")}
           </button>
           <button
             className={redButtonStyles}
@@ -247,7 +259,7 @@ export default function CasualRooms() {
             disabled={!isConnected}
             onClick={() => setIsCreatingRoom(true)}
           >
-            {dictionary.lobby.createRoom}
+            {t("lobby.createRoom")}
           </button>
         </div>
       </form>
@@ -255,10 +267,10 @@ export default function CasualRooms() {
       <div className="relative mt-0 flex h-fit w-[90vw] flex-col self-center bg-[rgba(42,42,42,0.75)] p-[1%] max-[800px]:w-[94vw] max-[800px]:p-[3%]">
         {!isConnected && (
           <p role={connectionError ? "alert" : "status"}>
-            {connectionError ?? "Connecting to lobby service…"}
+            {connectionError ?? t("lobby.connectingLobbyService")}
           </p>
         )}
-        {isLoadingRooms && <p role="status">Loading lobbies…</p>}
+        {isLoadingRooms && <p role="status">{t("lobby.loadingLobbies")}</p>}
         {roomsError && (
           <p className="text-[#ffe77f]" role="alert">
             {roomsError}{" "}
@@ -268,7 +280,7 @@ export default function CasualRooms() {
               disabled={!isConnected}
               onClick={() => void loadRooms()}
             >
-              Retry
+              {t("lobby.retry")}
             </button>
           </p>
         )}
@@ -282,7 +294,7 @@ export default function CasualRooms() {
           />
         ))}
         {isConnected && !isLoadingRooms && !roomsError && rooms.length === 0 && (
-          <p>No lobbies are available. Create one to get started.</p>
+          <p>{t("lobby.noLobbiesAvailable")}</p>
         )}
         <p
           className="mt-2 min-h-[1.4em] text-[0.65em] text-[#ffe77f]"

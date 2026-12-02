@@ -2,30 +2,19 @@
 
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import { createApiError } from "../../../../../lib/profile-api";
 import type { components } from "../../../../../types/api";
-import { useLanguage } from "../../../../components/language/LanguageProvider";
 
 type FullGameMatch = components["schemas"]["FullGameMatchDto"];
 type UserProfile = components["schemas"]["GetUserProfileDto"];
+type Translator = ReturnType<typeof useTranslations>;
 
-function formatPlace(place: number) {
-  const lastTwoDigits = place % 100;
-  const suffix =
-    lastTwoDigits >= 11 && lastTwoDigits <= 13
-      ? "th"
-      : place % 10 === 1
-        ? "st"
-        : place % 10 === 2
-          ? "nd"
-          : place % 10 === 3
-            ? "rd"
-            : "th";
-
-  return `${place}${suffix}`;
+function formatPlace(place: number, t: Translator) {
+  return t("history.ordinalPlace", { place });
 }
 
-function formatDuration(startedAt: string, endedAt: string) {
+function formatDuration(startedAt: string, endedAt: string, t: Translator) {
   const durationSeconds = Math.max(
     0,
     Math.floor((Date.parse(endedAt) - Date.parse(startedAt)) / 1000),
@@ -35,16 +24,18 @@ function formatDuration(startedAt: string, endedAt: string) {
   const seconds = durationSeconds % 60;
 
   return [
-    ...(hours > 0 ? [`${hours}h`] : []),
-    ...(minutes > 0 || hours > 0 ? [`${minutes}m`] : []),
-    `${seconds}s`,
+    ...(hours > 0 ? [t("history.durationHours", { value: hours })] : []),
+    ...(minutes > 0 || hours > 0
+      ? [t("history.durationMinutes", { value: minutes })]
+      : []),
+    t("history.durationSeconds", { value: seconds }),
   ].join(" ");
 }
 
 export default function StoredMatchHistoryPage() {
   const { gameMatchId } = useParams<{ gameMatchId: string }>();
   const router = useRouter();
-  const { dictionary } = useLanguage();
+  const t = useTranslations();
   const [match, setMatch] = useState<FullGameMatch | null>(null);
   const [playerNames, setPlayerNames] = useState<Record<string, string>>({});
   const [playerNamesError, setPlayerNamesError] = useState("");
@@ -110,7 +101,7 @@ export default function StoredMatchHistoryPage() {
           if (result.status === "fulfilled") {
             names[result.value.userId] = result.value.name;
           } else {
-            names[loadedMatch.userMatchResult[index].userId] = "Unknown player";
+            names[loadedMatch.userMatchResult[index].userId] = t("history.unknownPlayer");
             failedNames += 1;
           }
         });
@@ -118,7 +109,7 @@ export default function StoredMatchHistoryPage() {
         setPlayerNames(names);
         if (failedNames > 0) {
           setPlayerNamesError(
-            `${failedNames} player name${failedNames === 1 ? "" : "s"} could not be loaded.`,
+            t("history.playerNamesCouldNotLoad", { count: failedNames }),
           );
         }
         setMatch(loadedMatch);
@@ -127,7 +118,7 @@ export default function StoredMatchHistoryPage() {
           setError(
             loadError instanceof Error
               ? loadError.message
-              : "Unable to load match details.",
+              : t("history.unableLoadMatchDetails"),
           );
         }
       } finally {
@@ -140,7 +131,7 @@ export default function StoredMatchHistoryPage() {
     loadMatch();
 
     return () => controller.abort();
-  }, [gameMatchId]);
+  }, [gameMatchId, t]);
 
   const playerResults = [...(match?.userMatchResult ?? [])]
     .sort((playerA, playerB) => playerA.playerPlace - playerB.playerPlace);
@@ -149,11 +140,11 @@ export default function StoredMatchHistoryPage() {
     <main className="flex min-h-screen items-center justify-center bg-black px-4 py-10 text-yellow-300">
       <section className="w-full max-w-3xl rounded-2xl border-b border-neutral-950 bg-neutral-900 p-6 shadow-2xl shadow-red-950/50 sm:p-10">
         <p className="text-sm font-semibold uppercase tracking-[0.2em] text-yellow-400">
-          Match history
+          {t("history.matchHistoryTitle")}
         </p>
-        <h1 className="mt-2 text-3xl font-bold">Match details</h1>
+        <h1 className="mt-2 text-3xl font-bold">{t("history.matchDetails")}</h1>
 
-        {isLoading && <p className="mt-6">Loading match details...</p>}
+        {isLoading && <p className="mt-6">{t("history.loadingMatchDetails")}</p>}
         {error && (
           <p role="alert" className="mt-6 text-red-400">
             {error}
@@ -164,38 +155,42 @@ export default function StoredMatchHistoryPage() {
           <>
             <dl className="mt-8 grid gap-4 sm:grid-cols-2">
               <div className="rounded-xl border border-red-900 bg-neutral-950 p-4">
-                <dt className="text-sm text-yellow-500/75">Mode</dt>
+                <dt className="text-sm text-yellow-500/75">{t("history.mode")}</dt>
                 <dd className="mt-1 font-semibold">
                   {match.tournament
-                    ? `TOURNAMENT / ${
+                    ? `${t("history.tournamentMode")} / ${
                         match.tournament.isFinalRound
-                          ? dictionary.history.finalRound
-                          : `${dictionary.history.round} ${match.tournament.roundNumber}`
+                          ? t("history.finalRound")
+                          : t("history.roundWithNumber", {
+                            number: match.tournament.roundNumber,
+                          })
                       }`
                     : match.gameType === "CASUAL"
-                    ? `${match.gameType} / ${match.gameFormat}`
-                    : match.gameType}
+                    ? `${t("history.casualMode")} / ${match.gameFormat}`
+                    : match.gameType === "RANKED"
+                      ? t("history.rankedMode")
+                      : match.gameType}
                 </dd>
               </div>
               <div className="rounded-xl border border-red-900 bg-neutral-950 p-4">
-                <dt className="text-sm text-yellow-500/75">Duration</dt>
+                <dt className="text-sm text-yellow-500/75">{t("history.duration")}</dt>
                 <dd className="mt-1 font-semibold">
-                  {formatDuration(match.startedAt, match.endedAt)}
+                  {formatDuration(match.startedAt, match.endedAt, t)}
                 </dd>
               </div>
               <div className="rounded-xl border border-red-900 bg-neutral-950 p-4">
-                <dt className="text-sm text-yellow-500/75">Hands played</dt>
+                <dt className="text-sm text-yellow-500/75">{t("history.handsPlayed")}</dt>
                 <dd className="mt-1 font-semibold">
                   {match.totalHandsPlayed}
                 </dd>
               </div>
               <div className="rounded-xl border border-red-900 bg-neutral-950 p-4">
-                <dt className="text-sm text-yellow-500/75">Players</dt>
+                <dt className="text-sm text-yellow-500/75">{t("history.players")}</dt>
                 <dd className="mt-1 font-semibold">{match.totalPlayer}</dd>
               </div>
             </dl>
 
-            <h2 className="mt-8 text-xl font-semibold">Player results</h2>
+            <h2 className="mt-8 text-xl font-semibold">{t("history.playerResults")}</h2>
             {playerResults.length > 0 ? (
               <>
                 {playerNamesError && (
@@ -207,11 +202,11 @@ export default function StoredMatchHistoryPage() {
                   <table className="w-full text-left">
                     <thead className="bg-neutral-950 text-yellow-500/75">
                       <tr>
-                        <th className="px-4 py-3">Place</th>
-                        <th className="px-4 py-3">Hands</th>
-                        <th className="px-4 py-3">Wins</th>
-                        <th className="px-4 py-3">XP</th>
-                        <th className="px-4 py-3">RP</th>
+                        <th className="px-4 py-3">{t("history.place")}</th>
+                        <th className="px-4 py-3">{t("history.hands")}</th>
+                        <th className="px-4 py-3">{t("history.wins")}</th>
+                        <th className="px-4 py-3">{t("history.experience")}</th>
+                        <th className="px-4 py-3">{t("history.rankPoints")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -221,7 +216,7 @@ export default function StoredMatchHistoryPage() {
                           className="border-t border-red-950"
                         >
                           <td className="px-4 py-3 font-semibold">
-                            {formatPlace(player.playerPlace)}{" "}
+                            {formatPlace(player.playerPlace, t)}{" "}
                             {playerNames[player.userId]}
                           </td>
                           <td className="px-4 py-3">{player.playCount}</td>
@@ -236,7 +231,7 @@ export default function StoredMatchHistoryPage() {
               </>
             ) : (
               <p className="mt-3 text-yellow-500/75">
-                No player results were recorded.
+                {t("history.noPlayerResults")}
               </p>
             )}
           </>
@@ -247,7 +242,7 @@ export default function StoredMatchHistoryPage() {
           onClick={() => router.push("/profile?tab=history")}
           className="mt-8 inline-flex rounded-lg border border-red-700 bg-red-800 px-5 py-3 font-semibold text-yellow-300 transition hover:bg-red-700"
         >
-          Back
+          {t("history.back")}
         </button>
       </section>
     </main>

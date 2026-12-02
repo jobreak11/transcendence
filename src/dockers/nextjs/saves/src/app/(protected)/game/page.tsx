@@ -2,9 +2,8 @@
 
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import enDictionary from "../../../dictionaries/en.json";
-import thDictionary from "../../../dictionaries/th.json";
-import type { GameLanguage } from "./components/ActionButtons";
+import { useTranslations } from "next-intl";
+import LanguageSwitcher from "../../components/language/LanguageSwitcher";
 import HandInfo from "./components/handInfo";
 import GameTable from "./components/GameTable";
 import GameChat from "./components/GameChat";
@@ -20,6 +19,13 @@ interface PokerActionEvent {
   actionType: "FOLD" | "CHECK" | "CALL" | "RAISE";
   amount: number;
 }
+
+const ACTION_TRANSLATION_KEYS = {
+  FOLD: "fold",
+  CHECK: "check",
+  CALL: "call",
+  RAISE: "raise",
+} as const;
 
 function isPublicGameState(value: unknown): value is PublicGameState {
   if (
@@ -272,6 +278,7 @@ function getUserIdFromToken(token?: string): string | null {
 }
 
 function GamePageContent() {
+  const t = useTranslations("game");
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -302,14 +309,12 @@ function GamePageContent() {
   const [successMessage, setSuccessMessage] = useState("");
   const [currentTime, setCurrentTime] = useState(Date.now());
   const [scheduledStartAt, setScheduledStartAt] = useState<string | null>(null);
-  const [language, setLanguage] = useState<GameLanguage>("en");
 
   const hasRoutedToHistoryRef = useRef(false);
   const playerNamesRef = useRef<Record<string, string> | undefined>(undefined);
 
   const userId = getUserIdFromToken(accessToken);
   const isHost = lobbyStatus?.details.hostUserId === userId;
-  const dictionary = language === "en" ? enDictionary.game : thDictionary.game;
   const queryTableId =
     searchParams.get("tableSessionId")?.trim()
     || searchParams.get("roomPinId")?.trim()
@@ -345,7 +350,7 @@ function GamePageContent() {
           playerId,
           name: profile.user_profile?.displayName?.trim()
             || profile.tagId
-            || "Unknown player",
+            || t("unknownPlayer"),
           avatarUrl: profile.user_profile?.avatarUrl ?? null,
         };
       } catch {
@@ -370,7 +375,7 @@ function GamePageContent() {
     });
 
     return () => controller.abort();
-  }, [playerProfileIds]);
+  }, [playerProfileIds, t]);
 
   const scheduledStartTime = scheduledStartAt ? Date.parse(scheduledStartAt) : NaN;
   const secondsUntilTournamentStart = Number.isFinite(scheduledStartTime)
@@ -429,7 +434,7 @@ function GamePageContent() {
 
     const onState = (state: PublicGameState) => {
       if (!isPublicGameState(state)) {
-        setError("The server sent an invalid game state.");
+        setError(t("invalidGameState"));
         setIsSendingAction(false);
         return;
       }
@@ -443,14 +448,20 @@ function GamePageContent() {
     };
     const onAction = (action: PokerActionEvent) => {
       if (!isPokerActionEvent(action)) {
-        setError("The server sent an invalid player action.");
+        setError(t("invalidPlayerAction"));
         setIsSendingAction(false);
         return;
       }
-      const playerName = playerNamesRef.current?.[action.playerId] ?? "Unknown player";
-      const actionLabel = action.actionType.toLowerCase();
+      const playerName = playerNamesRef.current?.[action.playerId] ?? t("unknownPlayer");
+      const actionLabel = t(ACTION_TRANSLATION_KEYS[action.actionType]);
       setLastAction(
-        `${playerName} ${actionLabel}${action.amount > 0 ? ` ${action.amount}` : ""}`,
+        action.amount > 0
+          ? t("lastPlayerActionWithAmount", {
+            name: playerName,
+            action: actionLabel,
+            amount: action.amount,
+          })
+          : t("lastPlayerAction", { name: playerName, action: actionLabel }),
       );
     };
     const onPrivateCards = (event: PrivateCardsEvent) => {
@@ -466,7 +477,7 @@ function GamePageContent() {
           && "message" in exception
           && typeof exception.message === "string"
             ? exception.message
-            : "The server rejected the game request.";
+            : t("gameRequestRejected");
       setError(message);
       setIsSendingAction(false);
       setIsWaitingToStartFirstHand(false);
@@ -483,7 +494,7 @@ function GamePageContent() {
       socket.off(PokerEvent.private_cards.to_client.event_name, onPrivateCards);
       socket.off("exception", onSocketException);
     };
-  }, [routeToMatchHistory, socket, tableSessionId]);
+  }, [routeToMatchHistory, socket, tableSessionId, t]);
 
   useEffect(() => {
     setAllPlayersLoaded(false);
@@ -499,7 +510,7 @@ function GamePageContent() {
       { tableSessionId },
       (timeoutError: Error | null, response: unknown) => {
         if (timeoutError) {
-          setError("The server did not respond while loading the current hand.");
+          setError(t("gameSyncTimeout"));
           return;
         }
 
@@ -509,13 +520,13 @@ function GamePageContent() {
             && "message" in response
             && typeof response.message === "string"
             ? response.message
-            : "The server returned an invalid current-hand response.";
+            : t("invalidCurrentHandResponse");
           setError(message);
           return;
         }
 
         if (response.state && response.state.tableSessionId !== tableSessionId) {
-          setError("The server returned a hand for a different table.");
+          setError(t("differentTableResponse"));
           return;
         }
 
@@ -527,14 +538,14 @@ function GamePageContent() {
         }
       },
     );
-  }, [isConnected, lobbyStatusRefresh, routeToMatchHistory, socket, tableSessionId]);
+  }, [isConnected, lobbyStatusRefresh, routeToMatchHistory, socket, tableSessionId, t]);
 
   useEffect(() => {
     if (!socket || !isConnected || !tableSessionId) return;
 
     const applyPlayersLoaded = (response: unknown) => {
       if (!isPlayersLoadedEvent(response)) {
-        setError("The server sent an invalid player readiness status.");
+        setError(t("invalidPlayerReadiness"));
         return;
       }
       if (response.tableSessionId !== tableSessionId) return;
@@ -564,7 +575,7 @@ function GamePageContent() {
       socket.off(GameEvent.players_loaded.to_client.event_name, onPlayersLoaded);
       if (intervalId !== null) window.clearInterval(intervalId);
     };
-  }, [allPlayersLoaded, isConnected, isHost, socket, tableSessionId]);
+  }, [allPlayersLoaded, isConnected, isHost, socket, tableSessionId, t]);
 
   useEffect(() => {
     if (
@@ -604,7 +615,7 @@ function GamePageContent() {
             && "message" in body
             && typeof body.message === "string"
             ? body.message
-            : `Lobby status check failed (${response.status}).`;
+            : t("lobbyStatusCheckFailed", { status: response.status });
           throw new Error(message);
         }
 
@@ -617,7 +628,7 @@ function GamePageContent() {
           setLobbyStatusError(
             statusError instanceof Error
               ? statusError.message
-              : "Could not check lobby status.",
+              : t("unableCheckLobbyStatus"),
           );
         }
       }
@@ -632,7 +643,7 @@ function GamePageContent() {
       active = false;
       window.clearInterval(intervalId);
     };
-  }, [isConnected, isMainConnected, lobbyStatusRefresh, tableSessionId]);
+  }, [isConnected, isMainConnected, lobbyStatusRefresh, tableSessionId, t]);
 
   const myPlayer = gameState?.players.find(
     (player) => player.playerId === userId,
@@ -678,7 +689,7 @@ function GamePageContent() {
           && "message" in body
           && typeof body.message === "string"
           ? body.message
-          : `Lobby creation failed (${response.status}).`;
+          : t("lobbyCreationFailed", { status: response.status });
         throw new Error(message);
       }
 
@@ -697,7 +708,7 @@ function GamePageContent() {
       setError(
         createError instanceof Error
           ? createError.message
-          : "Lobby creation failed.",
+          : t("lobbyCreationFailed"),
       );
     } finally {
       setIsCreatingLobby(false);
@@ -706,11 +717,11 @@ function GamePageContent() {
 
   const joinLobby = async () => {
     if (!isConnected) {
-      setError("Connect to the game server before joining a lobby.");
+      setError(t("connectGameServerFirst"));
       return;
     }
     if (!/^\d{6}$/.test(tableSessionId)) {
-      setError("Enter a valid six-digit lobby ID first.");
+      setError(t("enterValidLobbyId"));
       return;
     }
 
@@ -737,18 +748,18 @@ function GamePageContent() {
           && "message" in body
           && typeof body.message === "string"
           ? body.message
-          : `Joining lobby failed (${response.status}).`;
+          : t("joinLobbyFailed", { status: response.status });
         throw new Error(message);
       }
 
       setJoinPassword("");
-      setSuccessMessage("Joined lobby as a player.");
+      setSuccessMessage(t("joinedLobbyAsPlayer"));
       setLobbyStatusRefresh((refresh) => refresh + 1);
     } catch (joinError) {
       setError(
         joinError instanceof Error
           ? joinError.message
-          : "Joining lobby failed.",
+          : t("joinLobbyFailed"),
       );
     } finally {
       setIsJoiningLobby(false);
@@ -773,26 +784,26 @@ function GamePageContent() {
   return (
     <main className="min-h-screen w-full bg-radial from-green-900 via-green-950 via-55% to-black flex justify-center items-center relative overflow-hidden text-white">
       <div className="absolute top-4 left-4 z-70 rounded bg-black/70 px-4 py-2 text-sm">
-        <p>Table: {tableSessionId || "Enter your lobby roomPinId above"}</p>
+        <p>{t("tableLabel", { id: tableSessionId || t("enterLobbyRoomPin") })}</p>
         {gameState && (
           <p>
             {gameState.round}
             {gameState.roundNumber && !gameState.settled
-              ? ` · Round ${gameState.roundNumber}/4`
+              ? ` · ${t("roundCounter", { number: gameState.roundNumber })}`
               : ""}
             {gameState.cycleNumber
-              ? ` · Cycle ${gameState.cycleNumber}, hand ${gameState.handNumber ?? 1}`
+              ? ` · ${t("cycleHand", { cycle: gameState.cycleNumber, hand: gameState.handNumber ?? 1 })}`
               : ""}
           </p>
         )}
         {gameState?.currentPlayerId && actionSecondsLeft !== null && (
           <p aria-live="polite">
-            {gameState.currentPlayerId === userId ? "Your action" : "Player action"}
+            {t(gameState.currentPlayerId === userId ? "yourAction" : "playerAction")}
             {" · "}
-            {actionSecondsLeft}s remaining
+            {t("actionSeconds", { seconds: actionSecondsLeft })}
           </p>
         )}
-        {lastAction && <p aria-live="polite">Last action: {lastAction}</p>}
+        {lastAction && <p aria-live="polite">{t("lastAction", { action: lastAction })}</p>}
         {error && <p role="alert" className="text-red-300">{error}</p>}
         {successMessage && (
           <p role="status" className="text-emerald-300">{successMessage}</p>
@@ -802,7 +813,7 @@ function GamePageContent() {
           && secondsUntilTournamentStart > 0
           && !gameState && (
             <p aria-live="polite">
-              Tournament starts in {secondsUntilTournamentStart}s
+              {t("tournamentStartsIn", { seconds: secondsUntilTournamentStart })}
             </p>
           )}
       </div>
@@ -814,7 +825,6 @@ function GamePageContent() {
         isHandInProgress={isHandInProgress}
         isMyTurn={isMyTurn}
         callAmount={callAmount}
-        dictionary={dictionary}
         onAction={sendAction}
       />
 
@@ -830,7 +840,7 @@ function GamePageContent() {
           onClick={() => setIsChatOpen((open) => !open)}
           className="flex h-12 w-full items-center justify-between bg-[#7E090B] px-4 text-left font-semibold text-white hover:bg-[#B23441] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FFD700]"
         >
-          <span>Chat</span>
+          <span>{t("chat")}</span>
           <span aria-hidden="true">{isChatOpen ? "−" : "+"}</span>
         </button>
         <div
@@ -852,21 +862,10 @@ function GamePageContent() {
       <div className="fixed top-[3vh] right-[3vw] flex gap-2">
         {lobbyStatus?.generalSettings.roomType === "RANKED" && (
           <span className="rounded-full border border-[#ffd700] bg-black/80 px-4 py-2 text-sm font-bold tracking-widest text-[#ffd700]">
-            RANKED
+            {t("ranked")}
           </span>
         )}
-        <button
-          type="button"
-          onClick={() => setLanguage((current) => current === "en" ? "th" : "en")}
-          aria-label={language === "en"
-            ? enDictionary.game.switchToThaiLabel
-            : thDictionary.game.switchToEnglishLabel}
-          className="rounded-full bg-sky-500 px-4 py-2 text-sm font-bold text-white hover:bg-white hover:text-black"
-        >
-          {language === "en"
-            ? enDictionary.game.switchToThai
-            : thDictionary.game.switchToEnglish}
-        </button>
+        <LanguageSwitcher />
         <button
           type="button"
           onClick={() => setShowHandInfo((visible) => !visible)}

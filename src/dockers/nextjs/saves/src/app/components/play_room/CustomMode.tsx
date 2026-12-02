@@ -3,11 +3,13 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { getErrorMessage } from "./tournament-utils";
+import { useTranslations } from "next-intl";
 
 const inputStyles =
   "rounded-md border border-[#666] bg-[#2a2a2a] px-3 py-2 text-white outline-none focus:ring-2 focus:ring-red-600";
 
 export default function CustomMode() {
+  const t = useTranslations();
   const [name, setName] = useState("");
   const [registrationEndsAt, setRegistrationEndsAt] = useState("");
   const [maxParticipants, setMaxParticipants] = useState("");
@@ -34,15 +36,28 @@ export default function CustomMode() {
           prizePools: prizePools.split("\n").map((item) => item.trim()).filter(Boolean),
         }),
       });
-      if (!response.ok) throw new Error(await getErrorMessage(response));
+      if (!response.ok) {
+        throw new Error(
+          await getErrorMessage(
+            response,
+            t("tournament.requestFailedWithStatus", {
+              status: response.status,
+            }),
+          ),
+        );
+      }
       setName("");
       setRegistrationEndsAt("");
       setMaxParticipants("");
       setRequirements("");
       setPrizePools("");
-      setMessage("Tournament created.");
+      setMessage(t("tournament.tournamentCreated"));
     } catch (createError) {
-      setError(createError instanceof Error ? createError.message : "Could not create tournament.");
+      setError(
+        createError instanceof Error
+          ? createError.message
+          : t("tournament.couldNotCreateTournament"),
+      );
     } finally {
       setIsLoading(false);
     }
@@ -51,10 +66,12 @@ export default function CustomMode() {
   return (
     <section className="flex flex-col">
       <div className="mt-[3vh] flex h-fit w-[90vw] flex-col self-center gap-5 bg-[rgba(42,42,42,0.75)] p-[2%] max-[800px]:w-[94vw] max-[800px]:p-[3%]">
-        <h2 className="text-xl font-bold text-[#ffd700]">Create tournament</h2>
+        <h2 className="text-xl font-bold text-[#ffd700]">
+          {t("tournament.createTournament")}
+        </h2>
         <form className="flex flex-wrap items-end gap-3" onSubmit={submitCreate}>
           <label className="flex min-w-[220px] flex-1 flex-col gap-1">
-            <span>Tournament name</span>
+            <span>{t("tournament.tournamentName")}</span>
             <input
               className={inputStyles}
               value={name}
@@ -65,7 +82,7 @@ export default function CustomMode() {
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span>Registration ends</span>
+            <span>{t("tournament.registrationEnds")}</span>
             <input
               className={inputStyles}
               type="datetime-local"
@@ -75,7 +92,7 @@ export default function CustomMode() {
             />
           </label>
           <label className="flex w-40 flex-col gap-1">
-            <span>Max players (optional)</span>
+            <span>{t("tournament.maxPlayersOptional")}</span>
             <input
               className={inputStyles}
               type="number"
@@ -86,7 +103,7 @@ export default function CustomMode() {
             />
           </label>
           <label className="flex min-w-full flex-col gap-1">
-            <span>Requirements (one per line)</span>
+            <span>{t("tournament.requirementsPerLine")}</span>
             <textarea
               className={inputStyles}
               rows={3}
@@ -95,7 +112,7 @@ export default function CustomMode() {
             />
           </label>
           <label className="flex min-w-full flex-col gap-1">
-            <span>Prize Pools (one per line)</span>
+            <span>{t("tournament.prizePoolsPerLine")}</span>
             <textarea
               className={inputStyles}
               rows={3}
@@ -108,7 +125,7 @@ export default function CustomMode() {
             disabled={isLoading}
             className="rounded-lg bg-red-600 px-4 py-2 font-bold text-white hover:bg-red-700 disabled:opacity-50"
           >
-            Create tournament
+            {t("tournament.createTournament")}
           </button>
         </form>
         {message && <p className="text-center text-[#ffe77f]" aria-live="polite">{message}</p>}

@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
+import { useFormatter, useTranslations } from "next-intl";
+
 import FriendsRequestButton from "../friends/FriendsRequestButton";
 import ProfileImage from "./ProfileImage";
 import {
@@ -57,11 +59,11 @@ export default function PublicProfilePage({ tagId }: PublicProfilePageProps) {
 
 function PublicProfileContent({ tagId }: PublicProfilePageProps) {
   const router = useRouter();
-  const [profile, setProfile] = useState<PublicUserProfileResponse | null>(
-    null,
-  );
   const [friendshipStatus, setFriendshipStatus] =
     useState<FriendshipStatus>("NONE");
+  const t = useTranslations();
+  const formatter = useFormatter();
+  const [profile, setProfile] = useState<PublicUserProfileResponse | null>(null);
   const [avatarVersion, setAvatarVersion] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
@@ -108,10 +110,12 @@ function PublicProfileContent({ tagId }: PublicProfilePageProps) {
         );
         setProfile(targetProfile);
         setAvatarVersion(Date.now());
-      } catch (err) {
+             } catch (err) {
         if (!controller.signal.aborted) {
           setError(
-            err instanceof Error ? err.message : "Unable to load profile.",
+            err instanceof Error
+              ? err.message
+              : t("profile.unableLoadProfile"),
           );
         }
       } finally {
@@ -124,12 +128,14 @@ function PublicProfileContent({ tagId }: PublicProfilePageProps) {
     void loadProfile();
 
     return () => controller.abort();
-  }, [tagId, router]);
+  }, [tagId, t, router]);
 
   if (isLoading) return <PublicProfileSkeleton />;
 
   if (error || !profile) {
-    return <ProfileError message={error || "Profile not found."} />;
+    return (
+      <ProfileError message={error || t("profile.profileNotFound")} />
+    );
   }
 
   const details = profile.user_profile;
@@ -138,22 +144,42 @@ function PublicProfileContent({ tagId }: PublicProfilePageProps) {
   const isOnline = Boolean(resolveProfileOnlineStatus(profile));
   const targetUserId =
     profile.userId ?? profile.id ?? profile.user_profile?.userId;
+  const pronounLabels: Record<string, string> = {
+    "he/him": t("profile.pronounHeHim"),
+    "she/her": t("profile.pronounSheHer"),
+    "they/them": t("profile.pronounTheyThem"),
+    "prefer not to say": t("profile.pronounPreferNotToSay"),
+  };
+  const pronoun = details?.pronoun
+    ? pronounLabels[details.pronoun] ?? details.pronoun
+    : t("profile.notSpecified");
+  const joinedAt = new Date(profile.createdAt);
+  const joinedDate = Number.isNaN(joinedAt.getTime())
+    ? t("profile.unknownDate")
+    : formatter.dateTime(joinedAt, { dateStyle: "long" });
 
   return (
     <main className="min-h-screen bg-black bg-[radial-gradient(circle_at_top,rgba(113,63,18,0.28),transparent_38%)] px-4 py-6 text-white sm:px-8 sm:py-10">
       <div className="mx-auto max-w-6xl">
         <nav
           className="mb-6 flex flex-wrap items-center justify-between gap-3"
-          aria-label="Profile navigation"
+          aria-label={t("profile.profileNavigation")}
         >
 
-          <BackButton fallbackHref="/lobby" label="back" />
+          <BackButton fallbackHref="/lobby" label={t(("profile.backToLobby"))} />
+          {/* <Link
+            href="/lobby"
+            className="inline-flex items-center gap-2 text-sm text-neutral-300 transition hover:text-amber-300"
+          >
+            <span aria-hidden="true">←</span>
+            {t("profile.backToLobby")}
+          </Link> */}
 
           <Link
             href="/profile"
             className="text-sm text-neutral-400 underline-offset-4 transition hover:text-white hover:underline"
           >
-            My profile
+            {t("profile.myProfile")}
           </Link>
         </nav>
 
@@ -180,7 +206,7 @@ function PublicProfileContent({ tagId }: PublicProfilePageProps) {
                   @{profile.tagId}
                 </p>
                 <p className="mt-3 inline-flex rounded-full border border-amber-300/20 bg-amber-950/40 px-4 py-1.5 text-sm font-semibold text-amber-200">
-                  {profile.titleName ?? "No active title"}
+                  {profile.titleName ?? t("profile.noActiveTitle")}
                 </p>
               </div>
 
@@ -193,17 +219,24 @@ function PublicProfileContent({ tagId }: PublicProfilePageProps) {
 
             <div className="min-w-0">
               <section>
-                <SectionTitle>Player information</SectionTitle>
+                <SectionTitle>{t("profile.playerInformation")}</SectionTitle>
+
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                  <InformationCard label="Display name" value={displayName} />
-                  <InformationCard label="Player ID" value={profile.tagId} />
                   <InformationCard
-                    label="Pronoun"
-                    value={details?.pronoun ?? "Not specified"}
+                    label={t("profile.displayName")}
+                    value={displayName}
                   />
                   <InformationCard
-                    label="Joined"
-                    value={formatJoinedDate(profile.createdAt)}
+                    label={t("profile.playerId")}
+                    value={profile.tagId}
+                  />
+                  <InformationCard
+                    label={t("profile.pronoun")}
+                    value={pronoun}
+                  />
+                  <InformationCard
+                    label={t("profile.joined")}
+                    value={joinedDate}
                   />
                 </div>
               </section>
@@ -211,10 +244,10 @@ function PublicProfileContent({ tagId }: PublicProfilePageProps) {
               <div className="my-8 h-px bg-linear-to-r from-transparent via-neutral-600 to-transparent" />
 
               <section>
-                <SectionTitle>Signature</SectionTitle>
+                <SectionTitle>{t("profile.signature")}</SectionTitle>
                 <blockquote className="mt-4 rounded-xl border-l-4 border-red-600 bg-black/40 p-5 text-base leading-relaxed text-neutral-200 sm:text-lg">
                   {details?.signature?.trim() ||
-                    "This player has not added a signature."}
+                    t("profile.noSignature")}
                 </blockquote>
               </section>
             </div>
@@ -269,18 +302,19 @@ function InformationCard({ label, value }: { label: string; value: string }) {
 }
 
 function ProfileError({ message }: { message: string }) {
+  const t = useTranslations();
   return (
     <main className="min-h-screen bg-black px-4 py-12 text-white">
       <div className="mx-auto max-w-xl rounded-xl border border-red-500/30 bg-neutral-900 p-8 text-center shadow-2xl">
-        <h1 className="text-2xl font-bold text-red-400">Profile unavailable</h1>
-        <p className="mt-3 text-neutral-300" role="alert">
-          {message}
-        </p>
+        <h1 className="text-2xl font-bold text-red-400">
+          {t("profile.profileUnavailable")}
+        </h1>
+        <p className="mt-3 text-neutral-300" role="alert">{message}</p>
         <Link
           href="/lobby"
           className="mt-6 inline-flex rounded-md bg-red-700 px-5 py-2 font-semibold text-white transition hover:bg-red-600"
         >
-          Return to lobby
+          {t("profile.returnToLobby")}
         </Link>
       </div>
     </main>
@@ -288,10 +322,11 @@ function ProfileError({ message }: { message: string }) {
 }
 
 function PublicProfileSkeleton() {
+  const t = useTranslations();
   return (
     <main
       aria-busy="true"
-      aria-label="Loading profile"
+      aria-label={t("profile.loadingProfile")}
       className="min-h-screen animate-pulse bg-black px-4 py-10 text-white"
     >
       <div className="mx-auto grid max-w-6xl gap-8 rounded-2xl border border-white/5 bg-neutral-900 p-8 lg:grid-cols-[280px_1fr]">
@@ -320,15 +355,4 @@ function addAvatarVersion(url: string | null | undefined, version: number) {
   const separator = path.includes("?") ? "&" : "?";
 
   return `${path}${separator}v=${version}${hash}`;
-}
-
-function formatJoinedDate(createdAt: string) {
-  const date = new Date(createdAt);
-  if (Number.isNaN(date.getTime())) return "Unknown";
-
-  return new Intl.DateTimeFormat(undefined, {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  }).format(date);
 }

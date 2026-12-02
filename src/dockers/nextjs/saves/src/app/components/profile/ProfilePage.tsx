@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 
 import AccountSettings from "./AccountSettings";
 import MainProfile from "./MainProfile";
@@ -18,15 +19,9 @@ import {
 
 import type { ProfileTab } from "../../../lib/types";
 
-//game stats
-import {
-  getMyGameStatistics,
-  type UserGameStatisticDto,
-} from "../../../lib/profile-api";
-
-
 export default function ProfilePage() {
   const router = useRouter();
+  const t = useTranslations();
 
   const [activeTab, setActiveTab] =
     useState<ProfileTab>("main");
@@ -94,7 +89,7 @@ export default function ProfilePage() {
         setError(
           error instanceof Error
             ? error.message
-            : "Unable to load profile.",
+            : t("profile.unableLoadProfile"),
         );
       } finally {
         if (isMounted) {
@@ -108,12 +103,12 @@ export default function ProfilePage() {
     return () => {
       isMounted = false;
     };
-  }, [router]);
+  }, [router, t]);
 
   if (isLoading) {
     return (
       <main className="profile-page">
-        <p>Loading profile...</p>
+        <p>{t("profile.loadingProfile")}</p>
       </main>
     );
   }
@@ -148,7 +143,7 @@ export default function ProfilePage() {
       <main>
         {isNewProfile && activeTab === "settings" && (
           <p role="status" className="profile-notice">
-            Complete your profile and select Save.
+            {t("profile.completeProfile")}
           </p>
         )}
 

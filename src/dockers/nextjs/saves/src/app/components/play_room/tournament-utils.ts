@@ -1,4 +1,7 @@
-export async function getErrorMessage(response: Response) {
+export async function getErrorMessage(
+  response: Response,
+  fallback: string,
+) {
   try {
     const body: unknown = await response.json();
     if (
@@ -10,7 +13,7 @@ export async function getErrorMessage(response: Response) {
       return body.message;
     }
   } catch {
-    return `Request failed (${response.status}).`;
+    return fallback;
   }
-  return `Request failed (${response.status}).`;
+  return fallback;
 }

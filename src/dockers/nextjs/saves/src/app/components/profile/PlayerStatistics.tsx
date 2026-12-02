@@ -7,14 +7,15 @@ import {
   type UserGameStatisticDto,
   type UserProfileResponse,
 } from "../../../lib/profile-api";
-import { useLanguage } from "../language/LanguageProvider";
+import { useFormatter, useTranslations } from "next-intl";
 
 export default function PlayerStatistics({
   profile,
 }: {
   profile: UserProfileResponse;
 }) {
-  const { dictionary } = useLanguage();
+  const t = useTranslations();
+  const formatter = useFormatter();
   const [statistics, setStatistics] =
     useState<UserGameStatisticDto | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -34,7 +35,7 @@ export default function PlayerStatistics({
           setError(
             loadError instanceof Error
               ? loadError.message
-              : "Unable to load player statistics.",
+              : t("profile.unableLoadPlayerStatistics"),
           );
         }
       })
@@ -47,11 +48,12 @@ export default function PlayerStatistics({
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [t]);
 
-  const joinedAt = new Date(
-    profile.createdAt,
-  ).toLocaleDateString();
+  const joinedAt = new Date(profile.createdAt);
+  const joinedDate = Number.isNaN(joinedAt.getTime())
+    ? t("profile.unknownDate")
+    : formatter.dateTime(joinedAt, { dateStyle: "medium" });
 
   const winRate =
     !statistics || statistics.matchPlayed === 0
@@ -68,7 +70,7 @@ export default function PlayerStatistics({
         <div className="full-card-column">
           <div className="responsive-table-wrap">
             {isLoading ? (
-              <p role="status">Loading player statistics...</p>
+              <p role="status">{t("profile.loadingPlayerStatistics")}</p>
             ) : error ? (
               <p role="alert">{error}</p>
             ) : (
@@ -76,12 +78,12 @@ export default function PlayerStatistics({
                 <tbody>
                   <tr>
                     <td>
-                      {dictionary.profile.joined}:{" "}
-                      {joinedAt}
+                      {t("profile.joined")}:{" "}
+                      {joinedDate}
                     </td>
 
                     <td>
-                      {dictionary.profile.level}:{" "}
+                      {t("profile.level")}:{" "}
                       {statistics?.level ?? 0}
                     </td>
 
@@ -92,17 +94,17 @@ export default function PlayerStatistics({
 
                   <tr>
                     <td>
-                      {dictionary.profile.matchesPlayed}:{" "}
+                      {t("profile.matchesPlayed")}:{" "}
                       {statistics?.matchPlayed ?? 0}
                     </td>
 
                     <td>
-                      {dictionary.profile.roundsWon}:{" "}
+                      {t("profile.roundsWon")}:{" "}
                       {statistics?.totalHandsWon ?? 0}
                     </td>
 
                     <td>
-                      {dictionary.profile.winRate}:{" "}
+                      {t("profile.winRate")}:{" "}
                       {winRate}
                     </td>
                   </tr>
@@ -117,7 +119,7 @@ export default function PlayerStatistics({
                     </td> */}
 
                     <td>
-                      {dictionary.profile.highestRank}:{" "}
+                      {t("profile.highestRank")}:{" "}
                       {statistics?.rankPoint ?? 0}
                     </td>
                   </tr>

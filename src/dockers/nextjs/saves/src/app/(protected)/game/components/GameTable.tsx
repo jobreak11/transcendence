@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import ActionButtons, { type GameDictionary } from "./ActionButtons";
+import { useTranslations } from "next-intl";
+import ActionButtons from "./ActionButtons";
 import { CardSlot, PlayerHand, PopUpTop, PopUpUnder, SeatIcon } from "./BoardLayout";
 import ProfileImage from "../../../components/profile/ProfileImage";
 import type { PokerActionType, PublicGameState } from "../types";
@@ -58,7 +59,6 @@ interface GameTableProps {
   isHandInProgress: boolean;
   isMyTurn: boolean;
   callAmount: number;
-  dictionary: GameDictionary;
   onAction: (actionType: PokerActionType, amount?: number) => void;
 }
 
@@ -83,25 +83,25 @@ function CardImage({
   );
 }
 
-function getCardName(card: string) {
+function getCardName(card: string, t: ReturnType<typeof useTranslations<"game">>) {
   const rankCode = card.slice(0, -1);
   const suitCode = card.slice(-1);
   const ranks: Record<string, string> = {
-    A: "Ace",
-    J: "Jack",
-    Q: "Queen",
-    K: "King",
+    A: t("cardAce"),
+    J: t("cardJack"),
+    Q: t("cardQueen"),
+    K: t("cardKing"),
   };
   const suits: Record<string, string> = {
-    C: "Clubs",
-    D: "Diamonds",
-    H: "Hearts",
-    S: "Spades",
+    C: t("suitClubs"),
+    D: t("suitDiamonds"),
+    H: t("suitHearts"),
+    S: t("suitSpades"),
   };
   const rank = ranks[rankCode] ?? rankCode;
   const suit = suits[suitCode];
 
-  return suit ? `${rank} of ${suit}` : card;
+  return suit ? t("cardOfSuit", { rank, suit }) : card;
 }
 
 function getBestHandLabel(cards: string[]) {
@@ -177,9 +177,9 @@ export default function GameTable({
   isHandInProgress,
   isMyTurn,
   callAmount,
-  dictionary,
   onAction,
 }: GameTableProps) {
+  const t = useTranslations("game");
   const [hoveredCard, setHoveredCard] = useState<{
     playerId: string;
     name: string;
@@ -218,7 +218,7 @@ export default function GameTable({
     : playersInSeatOrder;
 
   const getPlayerName = (playerId: string) => {
-    return gameState?.playerNames?.[playerId] ?? "Unknown player";
+    return gameState?.playerNames?.[playerId] ?? t("unknownPlayer");
   };
   const matchWinnerId = Object.entries(gameState?.playerPlaces ?? {})
     .find(([, place]) => place === 1)?.[0];
@@ -238,7 +238,7 @@ export default function GameTable({
         >
           <div className="absolute left-1/2 top-[34%] flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-2">
             <p className="text-xs font-semibold uppercase tracking-wide text-white/80">
-              Community cards{gameState?.round ? ` · ${gameState.round}` : ""}
+              {t("communityCards")}{gameState?.round ? ` · ${gameState.round}` : ""}
             </p>
             <div className="flex h-[10vh] min-h-[48px] gap-1.5">
               {[0, 1, 2, 3, 4].map((cardIndex) => {
@@ -253,12 +253,12 @@ export default function GameTable({
                         <CardImage
                           key={`${gameState?.handId}-${card}`}
                           card={card}
-                          alt={`Community card ${cardIndex + 1}`}
+                          alt={t("communityCardAlt", { number: cardIndex + 1 })}
                           delay={cardIndex * 100}
                           theme={cardTheme}
                         />
                         <PopUpUnder>
-                          <p className="text-sm font-semibold">{getCardName(card)}</p>
+                          <p className="text-sm font-semibold">{getCardName(card, t)}</p>
                         </PopUpUnder>
                       </>
                     )}
@@ -268,14 +268,14 @@ export default function GameTable({
             </div>
             {bestHandLabel && myKnownCards.length >= 2 && (
               <p aria-live="polite" className="rounded-full bg-black/75 px-3 py-1 text-xs font-bold text-amber-200">
-                Your best hand: {bestHandLabel}
+                {t("yourBestHand", { hand: bestHandLabel })}
               </p>
             )}
           </div>
           <div className="absolute bottom-[30%] left-1/2 -translate-x-1/2 text-center">
-            <p className="font-bold text-xl">Pot: {gameState?.pot ?? 0}</p>
-            <p className="text-sm">Ante: {gameState?.ante ?? 0}</p>
-            <p className="text-sm">Current bet: {gameState?.currentBet ?? 0}</p>
+            <p className="font-bold text-xl">{t("pot", { amount: gameState?.pot ?? 0 })}</p>
+            <p className="text-sm">{t("ante", { amount: gameState?.ante ?? 0 })}</p>
+            <p className="text-sm">{t("currentBet", { amount: gameState?.currentBet ?? 0 })}</p>
           </div>
         </div>
 
@@ -293,7 +293,7 @@ export default function GameTable({
                 : [];
           const inTurn = gameState.currentPlayerId === player.playerId;
           const displayName = gameState.playerNames?.[player.playerId]
-            ?? "Unknown player";
+            ?? t("unknownPlayer");
 
           return (
             <div key={player.playerId}>
@@ -322,23 +322,31 @@ export default function GameTable({
                         }`
                     }`}
                   >
-                    {player.folded ? "FOLDED" : displayName}
+                    {player.folded ? t("folded").toLocaleUpperCase() : displayName}
                   </span>
                   <PopUpTop>
                     <h2 className="font-bold text-sm">{displayName}</h2>
-                    <p className="text-xs">Stack: {player.stack}</p>
+                    <p className="text-xs">{t("stack", { amount: player.stack })}</p>
                     {player.roundContribution !== undefined && (
-                      <p className="text-xs">Bet: {player.roundContribution}</p>
+                      <p className="text-xs">{t("bet", { amount: player.roundContribution })}</p>
                     )}
-                    <p className="text-xs">{player.folded ? "Folded" : player.allIn ? "All-in" : inTurn ? "Your turn" : "Waiting"}</p>
+                    <p className="text-xs">
+                      {player.folded
+                        ? t("folded")
+                        : player.allIn
+                          ? t("allInStatus")
+                          : inTurn
+                            ? t("yourTurn")
+                            : t("waiting")}
+                    </p>
                   </PopUpTop>
                 </SeatIcon>
                 {!isMe && (
                   <div
-                    aria-label={`${displayName} chips: ${player.stack}`}
+                    aria-label={t("playerChipCount", { name: displayName, count: player.stack })}
                     className="absolute left-1/2 top-full mt-1 -translate-x-1/2 whitespace-nowrap rounded-full border border-emerald-300/50 bg-black/85 px-2 py-0.5 text-xs font-bold text-emerald-200 shadow"
                   >
-                    {player.stack} chips
+                    {player.stack} {t("chips")}
                   </div>
                 )}
               </div>
@@ -353,7 +361,7 @@ export default function GameTable({
                         if (card) {
                           setHoveredCard({
                             playerId: player.playerId,
-                            name: getCardName(card),
+                            name: getCardName(card, t),
                           });
                         }
                       }}
@@ -363,8 +371,8 @@ export default function GameTable({
                         key={`${gameState.handId}-${cards[cardIndex] ?? "Back"}`}
                         card={cards[cardIndex] ?? "Back"}
                         alt={cards[cardIndex]
-                          ? `${displayName}'s card ${cardIndex + 1}`
-                          : "Face-down card"}
+                          ? t("playerCardAlt", { name: displayName, number: cardIndex + 1 })
+                          : t("faceDownCard")}
                         delay={(playerIndex * 2 + cardIndex) * 100}
                         theme={cardTheme}
                       />
@@ -379,7 +387,7 @@ export default function GameTable({
 
       {gameState && (
         <div className="fixed bottom-[10vh] left-[53vw] bg-black border-2 border-[#444] rounded-xl px-5 py-3 text-white flex flex-col">
-          <span className="text-sm text-[#aaa] uppercase tracking-wide">Your chips</span>
+          <span className="text-sm text-[#aaa] uppercase tracking-wide">{t("yourChips")}</span>
           <span className="text-2xl font-bold text-[#2ecc71] font-mono">
             {myPlayer?.stack ?? 0}
           </span>
@@ -396,27 +404,27 @@ export default function GameTable({
               {gameState.winners.map((winner) => (
                 <li key={winner.playerId}>
                   <span className="font-semibold">{getPlayerName(winner.playerId)}</span>
-                  {" won "}
+                  {t("won")}
                   <span className="font-bold text-emerald-300">{winner.amount}</span>
-                  {winner.hand ? ` with ${winner.hand}` : ""}
+                  {winner.hand ? `${t("with")}${winner.hand}` : ""}
                 </li>
               ))}
             </ul>
           ) : (
             <p className="mt-1 text-sm text-white/75">
-              The hand ended without a showdown.
+              {t("handEndedWithoutShowdown")}
             </p>
           )}
           {gameState.cycleComplete && (
             <p className="mt-2 text-sm text-red-100">
-              !!!Blind Up!!!
+              {t("blindUp")}
             </p>
           )}
           {gameState.matchComplete && (
             <p className="mt-2 text-sm font-semibold text-amber-100">
               {matchWinnerId
-                ? `Match complete. ${getPlayerName(matchWinnerId)} wins the match.`
-                : "Match complete. No winner was recorded."}
+                ? t("matchCompleteWinner", { name: getPlayerName(matchWinnerId) })
+                : t("matchCompleteNoWinner")}
             </p>
           )}
         </section>
@@ -427,7 +435,6 @@ export default function GameTable({
           disabled={!isMyTurn}
           callAmount={callAmount}
           stack={myPlayer?.stack ?? 0}
-          dictionary={dictionary}
           onAction={onAction}
         />
       )}

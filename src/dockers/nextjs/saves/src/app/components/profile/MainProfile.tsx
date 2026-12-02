@@ -25,6 +25,7 @@ type MainProfileProps = {
 export default function MainProfile({ profile }: MainProfileProps) {
   const tProfile = useTranslations("profile");
   const tCommon = useTranslations("common");
+  const tHistory = useTranslations("history");
   const formatter = useFormatter();
 
   const { tagId, createdAt, user_profile: details } = profile;
@@ -69,8 +70,16 @@ export default function MainProfile({ profile }: MainProfileProps) {
           message:
             error instanceof Error
               ? error.message
-              : "Unable to load player statistics.",
+              : tProfile("unableLoadPlayerStatistics"),
         });
+      });
+
+    void getAboutFriends(signal)
+      .then((data) => {
+        if (!signal.aborted) setFriendList(data);
+      })
+      .catch(() => {
+        if (!signal.aborted) setFriendsError(tProfile("unableLoadFriends"));
       });
 
     void getAboutTrophies(signal)
@@ -78,11 +87,11 @@ export default function MainProfile({ profile }: MainProfileProps) {
         if (!signal.aborted) setTrophies(data);
       })
       .catch(() => {
-        if (!signal.aborted) setTrophiesError("Unable to load trophies.");
+        if (!signal.aborted) setTrophiesError(tProfile("unableLoadTrophies"));
       });
 
     return () => controller.abort();
-  }, [tagId]);
+  }, [tagId, tProfile]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -154,7 +163,7 @@ export default function MainProfile({ profile }: MainProfileProps) {
         <div className="profile-details">
           <div className="responsive-table-wrap">
             {stats.status === "loading" && (
-              <p role="status">Loading player statistics…</p>
+              <p role="status">{tProfile("loadingPlayerStatistics")}</p>
             )}
             {stats.status === "error" && (
               <p role="alert">{stats.message}</p>
@@ -194,7 +203,7 @@ export default function MainProfile({ profile }: MainProfileProps) {
           <br />
           <div>
             {tProfile("signature")}:{" "}
-            {details?.signature?.trim() || "No signature"}
+            {details?.signature?.trim() || tProfile("noSignatureValue")}
           </div>
         </div>
       </div>
@@ -208,14 +217,16 @@ export default function MainProfile({ profile }: MainProfileProps) {
 
           {friendsError && <p role="alert">{friendsError}</p>}
           {!friendList && !friendsError && (
-            <p role="status">Loading friends…</p>
+            <p role="status">{tProfile("loadingFriends")}</p>
           )}
           {friendList?.total === 0 && <p>{tCommon("nofriends")}</p>}
 
           <div className="iconspan flex flex-wrap gap-2">
             {friendList?.friends.map((friend) => {
               const name =
-                friend.displayName?.trim() || friend.tagId || "Player";
+                friend.displayName?.trim()
+                || friend.tagId
+                || tHistory("unknownPlayer");
               const avatar = (
                 <ProfileImage
                   className="h-full w-full"
@@ -228,7 +239,7 @@ export default function MainProfile({ profile }: MainProfileProps) {
                   key={friend.userId}
                   href={`/profile/${encodeURIComponent(friend.tagId)}`}
                   className="small-icon block"
-                  aria-label={`View ${name}'s profile`}
+                  aria-label={tProfile("viewProfile", { name })}
                   title={name}
                 >
                   {avatar}
@@ -246,7 +257,7 @@ export default function MainProfile({ profile }: MainProfileProps) {
           <div>{tCommon("trophies")}:</div>
           {trophiesError && <p role="alert">{trophiesError}</p>}
           {!trophies && !trophiesError && (
-            <p role="status">Loading trophies…</p>
+            <p role="status">{tProfile("loadingTrophies")}</p>
           )}
           {trophies?.length === 0 && <p>{tCommon("notrophies")}</p>}
 
