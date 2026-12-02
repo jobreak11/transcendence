@@ -16,7 +16,7 @@ const base = z.object({
   avatarUrl: true,
 });
 
-export const passwordSchema = z
+export const passwordSchema = () => z
   .string({
   })
   .min(8, { message: 'Password must be at least 8 characters long' })
@@ -30,7 +30,7 @@ export const passwordSchema = z
 
 export const createUserSchema = z.object({
   ...base.shape,
-  password: passwordSchema,
+  password: passwordSchema(),
 });
 
 type test = z.infer<typeof createUserSchema>

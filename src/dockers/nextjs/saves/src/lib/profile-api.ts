@@ -1,3 +1,5 @@
+import z from "zod";
+
 export const PRONOUN_OPTIONS = [
   "he/him",
   "she/her",
@@ -6,8 +8,8 @@ export const PRONOUN_OPTIONS = [
 ] as const;
 
 export type PronounType = (typeof PRONOUN_OPTIONS)[number];
-
 export type PokerCardTheme = "standard" | "Nasturzia";
+export const POKER_CARD_THEMES = ["standard", "Nasturzia"] as const;
 
 export type UserProfileDetails = {
   displayName: string | null;
@@ -75,19 +77,58 @@ export async function getMyTitles(
  * Every field is optional because PATCH should send
  * only properties that have changed.
  */
-export type UserProfileUpdateFields = {
-  displayName?: string | null;
-  avatarUrl?: string | null;
-  pronoun?: PronounType | null;
-  signature?: string | null;
-  activeTitleId?: string | null;
-  cardTheme?: PokerCardTheme;
-};
 
-export type UpdateUserRequest = {
-  password?: string;
-  user_profile?: UserProfileUpdateFields;
-};
+export const passwordSchema = () =>
+  z
+    .string()
+    .min(8, { message: "Password must be at least 8 characters long" })
+    .max(200, { message: "Password must not exceed 200 characters" })
+    .regex(/[A-Z]/, {
+      message: "Password must contain at least one uppercase letter (A-Z)",
+    })
+    .regex(/[a-z]/, {
+      message: "Password must contain at least one lowercase letter (a-z)",
+    })
+    .regex(/[0-9]/, {
+      message: "Password must contain at least one number (0-9)",
+    });
+
+export const userProfileUpdateSchema = z
+  .object({
+    displayName: z
+      .string()
+      .trim()
+      .min(1, { message: "Display name cannot be empty" })
+      .max(100, { message: "Display name cannot exceed 100 characters" })
+      .nullish(),
+    avatarUrl: z
+      .string()
+      .trim()
+      .url({ message: "Avatar URL must be a valid URL" })
+      .max(500, { message: "Avatar URL cannot exceed 500 characters" })
+      .nullish(),
+    pronoun: z.enum(PRONOUN_OPTIONS).nullish(),
+    signature: z
+      .string()
+      .max(100, { message: "Signature cannot exceed 100 characters" })
+      .nullish(),
+    activeTitleId: z
+      .string()
+      .uuid({ message: "Active title ID must be a valid UUID" })
+      .nullish(),
+    cardTheme: z.enum(POKER_CARD_THEMES).optional(),
+  })
+  .strict();
+
+export const updateUserSchema = z
+  .object({
+    password: passwordSchema().optional(),
+    user_profile: userProfileUpdateSchema.optional(),
+  })
+  .strict();
+
+export type UserProfileUpdateFields = z.infer<typeof userProfileUpdateSchema>;
+export type UpdateUserRequest = z.infer<typeof updateUserSchema>;
 
 type ApiIssue = {
   path?: Array<string | number>;
@@ -219,18 +260,26 @@ export async function getMyGameStatistics(
 }
 
 export async function updateMyProfile(
-  profileChanges: UserProfileUpdateFields,
+  requestBody: UpdateUserRequest,
 ): Promise<UserProfileResponse> {
-  if (Object.keys(profileChanges).length === 0) {
+  const hasPassword = Boolean(requestBody.password);
+  const hasProfileChanges =
+    requestBody.user_profile &&
+    Object.keys(requestBody.user_profile).length > 0;
+
+  if (!hasPassword && !hasProfileChanges) {
     throw new Error("No profile changes were provided.");
   }
 
-  const requestBody: UpdateUserRequest = {
-    user_profile: profileChanges,
-  };
+  // Validate with Zod before sending to backend
+  const parsed = updateUserSchema.safeParse(requestBody);
+  if (!parsed.success) {
+    const firstIssue = parsed.error.issues[0];
+    throw new Error(firstIssue?.message ?? "Invalid profile update data.");
+  }
 
   if (process.env.NODE_ENV === "development") {
-    console.log("PATCH request body:", requestBody);
+    console.log("PATCH request body:", parsed.data);
   }
 
   const response = await fetch("/api/user/update", {
@@ -241,7 +290,7 @@ export async function updateMyProfile(
       "Content-Type": "application/json",
       Accept: "application/json",
     },
-    body: JSON.stringify(requestBody),
+    body: JSON.stringify(parsed.data),
   });
 
   if (!response.ok) {
@@ -250,6 +299,7 @@ export async function updateMyProfile(
 
   return getMyProfile();
 }
+
 
 export async function uploadProfilePicture(
   file: File,
