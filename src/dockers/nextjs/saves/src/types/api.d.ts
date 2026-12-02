@@ -2049,12 +2049,12 @@ export interface components {
         ChatRoomMemberDto: {
             /**
              * @description user uuid
-             * @example 01a23208-6389-77cc-aecb-daf072d8efe0
+             * @example 01a23524-a126-70da-87ae-e693f95abd7d
              */
             userId: string;
             /**
              * @description chat room uuid
-             * @example 01a23208-638b-73c5-8689-e98b96bd647c
+             * @example 01a23524-a128-70ca-8fe4-41e509b8f8de
              */
             chatRoomId: string;
             /**
@@ -2517,18 +2517,18 @@ export interface components {
             condition: string | null;
             /**
              * @description title uuid linked to this achievement.
-             * @example 01a23208-63a5-711f-8c37-2f60d545244f
+             * @example 01a23524-a139-75ea-95e7-81e707cf521e
              */
             titleId: string | null;
             /**
              * @description trophy uuid linked to this achievement
-             * @example 01a23208-63a5-711f-8c37-31bc59ea40cd
+             * @example 01a23524-a139-75ea-95e7-8454912c73fa
              */
             trophyId: string | null;
             /**
              * Format: date-time
              * @description the time this achivement was created
-             * @example 2026-12-01T14:35:40.325Z
+             * @example 2026-12-02T05:05:22.745Z
              */
             createdAt: string;
             /** @description the title details */
@@ -2539,18 +2539,18 @@ export interface components {
         GetUserAchievementDto: {
             /**
              * @description the uuid of user that have this achievement
-             * @example 01a23208-63a6-75d0-a2aa-62559e0ae16a
+             * @example 01a23524-a13a-77c9-8c3c-38270d184dc5
              */
             userId: string;
             /**
              * @description this uuid of the achievement this user got
-             * @example 01a23208-63a6-75d0-a2aa-64b6f561df1b
+             * @example 01a23524-a13a-77c9-8c3c-3da463064140
              */
             achievementId: string;
             /**
              * Format: date-time
              * @description the date when this user got the achievement
-             * @example 2026-12-01T14:35:40.326Z
+             * @example 2026-12-02T05:05:22.746Z
              */
             unlockedAt: string;
             /** @description the achievement data */
@@ -2567,7 +2567,7 @@ export interface components {
         GetAchievementDto: {
             /**
              * @description the uuid
-             * @example 01a23208-63a4-7699-b687-35eb7ee12e2d
+             * @example 01a23524-a139-75ea-95e7-7e0a7ef20c55
              */
             id: string;
             /**
@@ -2587,18 +2587,18 @@ export interface components {
             condition: string | null;
             /**
              * @description title uuid linked to this achievement.
-             * @example 01a23208-63a5-711f-8c37-2f60d545244f
+             * @example 01a23524-a139-75ea-95e7-81e707cf521e
              */
             titleId: string | null;
             /**
              * @description trophy uuid linked to this achievement
-             * @example 01a23208-63a5-711f-8c37-31bc59ea40cd
+             * @example 01a23524-a139-75ea-95e7-8454912c73fa
              */
             trophyId: string | null;
             /**
              * Format: date-time
              * @description the time this achivement was created
-             * @example 2026-12-01T14:35:40.325Z
+             * @example 2026-12-02T05:05:22.745Z
              */
             createdAt: string;
             /** @description the title details */
@@ -2624,25 +2624,25 @@ export interface components {
             condition?: string | null;
             /**
              * @description title uuid linked to this achievement.
-             * @example 01a23208-63a5-711f-8c37-2f60d545244f
+             * @example 01a23524-a139-75ea-95e7-81e707cf521e
              */
             titleId?: string | null;
             /**
              * @description trophy uuid linked to this achievement
-             * @example 01a23208-63a5-711f-8c37-31bc59ea40cd
+             * @example 01a23524-a139-75ea-95e7-8454912c73fa
              */
             trophyId?: string | null;
             /**
              * Format: date-time
              * @description the time this achivement was created
-             * @example 2026-12-01T14:35:40.325Z
+             * @example 2026-12-02T05:05:22.745Z
              */
             createdAt?: string;
         };
         AchievementDto: {
             /**
              * @description the uuid
-             * @example 01a23208-63a4-7699-b687-35eb7ee12e2d
+             * @example 01a23524-a139-75ea-95e7-7e0a7ef20c55
              */
             id: string;
             /**
@@ -2662,18 +2662,18 @@ export interface components {
             condition: string | null;
             /**
              * @description title uuid linked to this achievement.
-             * @example 01a23208-63a5-711f-8c37-2f60d545244f
+             * @example 01a23524-a139-75ea-95e7-81e707cf521e
              */
             titleId: string | null;
             /**
              * @description trophy uuid linked to this achievement
-             * @example 01a23208-63a5-711f-8c37-31bc59ea40cd
+             * @example 01a23524-a139-75ea-95e7-8454912c73fa
              */
             trophyId: string | null;
             /**
              * Format: date-time
              * @description the time this achivement was created
-             * @example 2026-12-01T14:35:40.325Z
+             * @example 2026-12-02T05:05:22.745Z
              */
             createdAt: string;
         };
@@ -2695,43 +2695,43 @@ export interface components {
             condition: string | null;
             /**
              * @description title uuid linked to this achievement.
-             * @example 01a23208-63a5-711f-8c37-2f60d545244f
+             * @example 01a23524-a139-75ea-95e7-81e707cf521e
              */
             titleId: string | null;
             /**
              * @description trophy uuid linked to this achievement
-             * @example 01a23208-63a5-711f-8c37-31bc59ea40cd
+             * @example 01a23524-a139-75ea-95e7-8454912c73fa
              */
             trophyId: string | null;
             /**
              * Format: date-time
              * @description the time this achivement was created
-             * @example 2026-12-01T14:35:40.325Z
+             * @example 2026-12-02T05:05:22.745Z
              */
             createdAt: string;
         };
         UserAchievementDto: {
             /**
              * @description the uuid of user that have this achievement
-             * @example 01a23208-63a6-75d0-a2aa-62559e0ae16a
+             * @example 01a23524-a13a-77c9-8c3c-38270d184dc5
              */
             userId: string;
             /**
              * @description this uuid of the achievement this user got
-             * @example 01a23208-63a6-75d0-a2aa-64b6f561df1b
+             * @example 01a23524-a13a-77c9-8c3c-3da463064140
              */
             achievementId: string;
             /**
              * Format: date-time
              * @description the date when this user got the achievement
-             * @example 2026-12-01T14:35:40.326Z
+             * @example 2026-12-02T05:05:22.746Z
              */
             unlockedAt: string;
         };
         TrophyDto: {
             /**
              * @description the id of the trophy
-             * @example 01a23208-63a5-711f-8c37-368e562731b2
+             * @example 01a23524-a139-75ea-95e7-8b17f6567c20
              */
             id: string;
             /**
@@ -2753,7 +2753,7 @@ export interface components {
             /**
              * Format: date-time
              * @description the date this trophy unlocked to this user
-             * @example 2026-12-01T14:35:40.330Z
+             * @example 2026-12-02T05:05:22.749Z
              */
             unlockedAt: string;
             /** @description the trophy details */
@@ -2770,7 +2770,7 @@ export interface components {
         GetTrophyDto: {
             /**
              * @description the id of the trophy
-             * @example 01a23208-63a5-711f-8c37-368e562731b2
+             * @example 01a23524-a139-75ea-95e7-8b17f6567c20
              */
             id: string;
             /**
@@ -2823,36 +2823,36 @@ export interface components {
         NewUserTrophyDto: {
             /**
              * @description the uuid of the user that got this trophy
-             * @example 01a23208-63a9-77e6-b19b-cdbd30e250e8
+             * @example 01a23524-a13d-70d8-899f-5937e7dff97e
              */
             userId: string;
             /**
              * @description the uuid of the trophy
-             * @example 01a23208-63aa-70ef-9faf-b475653abc3a
+             * @example 01a23524-a13d-70d8-899f-5f8cf887d0ac
              */
             trophyId: string;
             /**
              * Format: date-time
              * @description the date this trophy unlocked to this user
-             * @example 2026-12-01T14:35:40.330Z
+             * @example 2026-12-02T05:05:22.749Z
              */
             unlockedAt: string;
         };
         UserTrophyDto: {
             /**
              * @description the uuid of the user that got this trophy
-             * @example 01a23208-63a9-77e6-b19b-cdbd30e250e8
+             * @example 01a23524-a13d-70d8-899f-5937e7dff97e
              */
             userId: string;
             /**
              * @description the uuid of the trophy
-             * @example 01a23208-63aa-70ef-9faf-b475653abc3a
+             * @example 01a23524-a13d-70d8-899f-5f8cf887d0ac
              */
             trophyId: string;
             /**
              * Format: date-time
              * @description the date this trophy unlocked to this user
-             * @example 2026-12-01T14:35:40.330Z
+             * @example 2026-12-02T05:05:22.749Z
              */
             unlockedAt: string;
         };
