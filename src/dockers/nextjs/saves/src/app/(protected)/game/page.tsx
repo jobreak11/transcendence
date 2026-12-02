@@ -335,7 +335,7 @@ function GamePageContent() {
     Promise.all(playerIds.map(async (playerId) => {
       try {
         const response = await fetch(
-          `/api/user/profile?id=${encodeURIComponent(playerId)}`,
+          `/api/user/profile?userId=${encodeURIComponent(playerId)}`,
           { credentials: "include", signal: controller.signal },
         );
         if (!response.ok) return null;
