@@ -1,14 +1,51 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-
 import FriendsRequestButton from "../friends/FriendsRequestButton";
 import ProfileImage from "./ProfileImage";
 import {
+  getFriendData,
+  resolveFriendshipStatus,
+  type FriendshipStatus,
+} from "../../../lib/friends-api";
+import {
+  getMyProfile,
   getPublicProfileByTagId,
+  resolveProfileOnlineStatus,
   type PublicUserProfileResponse,
 } from "../../../lib/profile-api";
+
+type BackButtonProps = {
+  fallbackHref?: string;
+  label?: string;
+  className?: string;
+};
+
+export function BackButton({
+  fallbackHref = "/lobby",
+  label = "Back",
+  className = "inline-flex items-center gap-2 text-sm text-neutral-300 transition hover:text-amber-300",
+}: BackButtonProps) {
+  const router = useRouter();
+
+  const handleBack = () => {
+    // Check if there is previous history within the browser session
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      router.back();
+    } else {
+      router.push(fallbackHref);
+    }
+  };
+
+  return (
+    <button type="button" onClick={handleBack} className={className}>
+      <span aria-hidden="true">←</span>
+      {label}
+    </button>
+  );
+}
 
 type PublicProfilePageProps = {
   tagId: string;
@@ -19,37 +56,75 @@ export default function PublicProfilePage({ tagId }: PublicProfilePageProps) {
 }
 
 function PublicProfileContent({ tagId }: PublicProfilePageProps) {
-  const [profile, setProfile] = useState<PublicUserProfileResponse | null>(null);
+  const router = useRouter();
+  const [profile, setProfile] = useState<PublicUserProfileResponse | null>(
+    null,
+  );
+  const [friendshipStatus, setFriendshipStatus] =
+    useState<FriendshipStatus>("NONE");
   const [avatarVersion, setAvatarVersion] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
+    let redirectedToOwnProfile = false;
 
     async function loadProfile() {
       try {
-        const data = await getPublicProfileByTagId(tagId, controller.signal);
+        const [targetProfile, myProfile, friendData] = await Promise.all([
+          getPublicProfileByTagId(tagId, controller.signal),
+          getMyProfile(controller.signal).catch(() => null),
+          getFriendData(controller.signal).catch(() => null),
+        ]);
+
         if (controller.signal.aborted) return;
 
-        setProfile(data);
+        const trimmedTagId = tagId.trim();
+        const isOwnProfile =
+          Boolean(targetProfile.isSelf) ||
+          Boolean(
+            myProfile?.tagId &&
+              (myProfile.tagId === targetProfile.tagId ||
+                myProfile.tagId === trimmedTagId),
+          );
+
+        if (isOwnProfile) {
+          redirectedToOwnProfile = true;
+          router.push("/profile");
+          return;
+        }
+
+        const resolvedUserId =
+          targetProfile.userId ??
+          targetProfile.id ??
+          targetProfile.user_profile?.userId;
+
+        setFriendshipStatus(
+          resolveFriendshipStatus(friendData, {
+            userId: resolvedUserId,
+            tagId: targetProfile.tagId,
+          }),
+        );
+        setProfile(targetProfile);
         setAvatarVersion(Date.now());
-      } catch (error) {
+      } catch (err) {
         if (!controller.signal.aborted) {
           setError(
-            error instanceof Error ? error.message : "Unable to load profile.",
+            err instanceof Error ? err.message : "Unable to load profile.",
           );
         }
       } finally {
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted && !redirectedToOwnProfile) {
           setIsLoading(false);
         }
       }
     }
 
     void loadProfile();
+
     return () => controller.abort();
-  }, [tagId]);
+  }, [tagId, router]);
 
   if (isLoading) return <PublicProfileSkeleton />;
 
@@ -60,6 +135,9 @@ function PublicProfileContent({ tagId }: PublicProfilePageProps) {
   const details = profile.user_profile;
   const displayName = details?.displayName?.trim() || profile.tagId;
   const avatarUrl = addAvatarVersion(details?.avatarUrl, avatarVersion);
+  const isOnline = Boolean(resolveProfileOnlineStatus(profile));
+  const targetUserId =
+    profile.userId ?? profile.id ?? profile.user_profile?.userId;
 
   return (
     <main className="min-h-screen bg-black bg-[radial-gradient(circle_at_top,rgba(113,63,18,0.28),transparent_38%)] px-4 py-6 text-white sm:px-8 sm:py-10">
@@ -68,13 +146,8 @@ function PublicProfileContent({ tagId }: PublicProfilePageProps) {
           className="mb-6 flex flex-wrap items-center justify-between gap-3"
           aria-label="Profile navigation"
         >
-          <Link
-            href="/lobby"
-            className="inline-flex items-center gap-2 text-sm text-neutral-300 transition hover:text-amber-300"
-          >
-            <span aria-hidden="true">←</span>
-            Back to lobby
-          </Link>
+
+          <BackButton fallbackHref="/lobby" label="back" />
 
           <Link
             href="/profile"
@@ -94,27 +167,33 @@ function PublicProfileContent({ tagId }: PublicProfilePageProps) {
                   className="h-full w-full object-cover object-center"
                   imageUrl={avatarUrl}
                 />
+                <div className="absolute right-3 bottom-3">
+                  <OnlineStatusBadge isOnline={isOnline} />
+                </div>
               </div>
 
               <div className="mt-5 text-center">
                 <h1 className="bg-linear-to-b from-yellow-200 via-amber-400 to-amber-700 bg-clip-text text-2xl font-bold text-transparent sm:text-3xl">
                   {displayName}
                 </h1>
-
-                <p className="mt-1 text-sm text-neutral-400">@{profile.tagId}</p>
-
+                <p className="mt-1 text-sm text-neutral-400">
+                  @{profile.tagId}
+                </p>
                 <p className="mt-3 inline-flex rounded-full border border-amber-300/20 bg-amber-950/40 px-4 py-1.5 text-sm font-semibold text-amber-200">
                   {profile.titleName ?? "No active title"}
                 </p>
               </div>
 
-              <FriendsRequestButton targetTagId={profile.tagId} />
+              <FriendsRequestButton
+                targetTagId={profile.tagId}
+                targetUserId={targetUserId}
+                initialStatus={friendshipStatus}
+              />
             </aside>
 
             <div className="min-w-0">
               <section>
                 <SectionTitle>Player information</SectionTitle>
-
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   <InformationCard label="Display name" value={displayName} />
                   <InformationCard label="Player ID" value={profile.tagId} />
@@ -146,6 +225,30 @@ function PublicProfileContent({ tagId }: PublicProfilePageProps) {
   );
 }
 
+function OnlineStatusBadge({ isOnline }: { isOnline: boolean }) {
+  return (
+    <span
+      role="status"
+      aria-label={isOnline ? "Player is online" : "Player is offline"}
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold backdrop-blur-md ${
+        isOnline
+          ? "border-emerald-400/35 bg-emerald-950/80 text-emerald-300"
+          : "border-white/15 bg-neutral-900/85 text-neutral-400"
+      }`}
+    >
+      <span
+        aria-hidden="true"
+        className={`h-2 w-2 rounded-full ${
+          isOnline
+            ? "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]"
+            : "bg-neutral-500"
+        }`}
+      />
+      {isOnline ? "Online" : "Offline"}
+    </span>
+  );
+}
+
 function SectionTitle({ children }: { children: ReactNode }) {
   return (
     <h2 className="text-lg font-bold tracking-wide text-amber-200 sm:text-xl">
@@ -170,7 +273,9 @@ function ProfileError({ message }: { message: string }) {
     <main className="min-h-screen bg-black px-4 py-12 text-white">
       <div className="mx-auto max-w-xl rounded-xl border border-red-500/30 bg-neutral-900 p-8 text-center shadow-2xl">
         <h1 className="text-2xl font-bold text-red-400">Profile unavailable</h1>
-        <p className="mt-3 text-neutral-300" role="alert">{message}</p>
+        <p className="mt-3 text-neutral-300" role="alert">
+          {message}
+        </p>
         <Link
           href="/lobby"
           className="mt-6 inline-flex rounded-md bg-red-700 px-5 py-2 font-semibold text-white transition hover:bg-red-600"
