@@ -136,3 +136,15 @@ This project has used artificial intelligence to assist the process in categorie
 - [React](https://react.dev)
 - [Node.js](https://nodejs.org/docs/latest/api/)
 - [Tailwind CSS](https://tailwindcss.com/docs)
+- [Nestjs Passport library](https://docs.nestjs.com/recipes/passport) - for authentication
+- [Nestjs Http Adapters](https://docs.nestjs.com/http/performance) - for configuring fastify in nestjs
+- [sslip.io](https://nip.io/) - for oauth on local network setup
+- [NextJS Route Handler](https://nextjs.org/docs/app/guides/backend-for-frontend) - for nextjs to connect with backend api
+- [Nestjs Rate Limiting](https://docs.nestjs.com/security/rate-limiting) - for nestjs rate limiting for each endpoints
+- [Nestjs Drizzle Orm](https://docs.nestjs.com/data/drizzle)
+- [Nestjs logging](https://docs.nestjs.com/application/logger)
+- [Resolve Circular dependencies](https://docs.nestjs.com/fundamentals/circular-dependency)
+- [Zod validations](https://zod.dev/basics) - using in both fronend and backend
+- [Nestjs Redis with ioredis](https://docs.nestjs.com/microservices/redis)
+- [NestJs OpenApi Documentation](https://docs.nestjs.com/openapi/introduction) - for api documentaion
+- [Nginx directive documentation](https://nginx.org/en/docs/dirindex.html)
