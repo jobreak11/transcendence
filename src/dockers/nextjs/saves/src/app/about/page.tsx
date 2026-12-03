@@ -18,6 +18,7 @@ type LearnMoreCopy = {
   rankings: readonly string[];
   stagesTitle: string;
   stages: readonly [string, string][];
+  privacy: string;
 };
 
 const learnMoreCopy = {
@@ -64,6 +65,7 @@ const learnMoreCopy = {
       ["River", "The fifth community card is revealed."],
       ["Showdown", "If two or more players remain, they reveal their hands to determine the winner."],
     ],
+    privacy: "Read more on our privacy and terms of service",
   },
   th: {
     label: "ไทย",
@@ -108,6 +110,7 @@ const learnMoreCopy = {
       ["ริเวอร์ (River)", "เปิดไพ่กองกลางใบที่ 5"],
       ["เปิดไพ่ (Showdown)", "ถ้ายังมีผู้เล่นอย่างน้อย 2 คน ผู้เล่นจะเปิดไพ่เพื่อหาผู้ชนะ"],
     ],
+    privacy: "อ่านนโยบายความเป็นส่วนตัวแล้วข้อตกลงการใช้งาน",
   },
   "zh-Hans": {
     label: "简体中文",
@@ -152,6 +155,7 @@ const learnMoreCopy = {
       ["河牌（River）", "亮出第五张公共牌。"],
       ["摊牌（Showdown）", "如果至少还有两名玩家，玩家亮出底牌比大小，决定谁赢得底池。"],
     ],
+    privacy: "了解隐私政策于服务条款",
   },
 } satisfies Record<string, LearnMoreCopy>;
 
@@ -219,6 +223,9 @@ export default function LearnMorePage() {
           <p className={`mt-5 ${bodyClass}`}>
             {copy.intro}
           </p>
+          <Link href={{ pathname: "/privacy"}} className="text-base mt-5 underline">
+          {copy.privacy}
+         </Link>
         </header>
 
         <div className="mt-8 grid gap-4 lg:grid-cols-2">
@@ -261,5 +268,7 @@ export default function LearnMorePage() {
         </div>
       </div>
     </main>
+    
+   
   );
 }
