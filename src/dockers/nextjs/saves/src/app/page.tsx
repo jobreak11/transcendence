@@ -14,6 +14,7 @@ const aboutCopy = {
       "Transcend 888 is an online poker game you can play in your browser. It was created as part of the transcendence project at 42. The project is non-commercial and will always be free to play.",
     gameplay:
       "Play a quick hand with friends and try your luck, or sign in to track your progress and show off your poker skills. Play from anywhere, with no coins, chips, or payments required.",
+    learnmore: "Learn More",
   },
   th: {
     label: "ไทย",
@@ -22,6 +23,7 @@ const aboutCopy = {
       "Transcend 888 คือเกมโป๊กเกอร์ออนไลน์ที่เล่นผ่านเว็บเบราว์เซอร์ พัฒนาขึ้นเป็นส่วนหนึ่งของโปรเจกต์ transcendence ของ 42 เกมนี้จัดทำขึ้นโดยไม่มีวัตถุประสงค์เชิงพาณิชย์ และจะเปิดให้เล่นฟรีตลอดไป",
     gameplay:
       "เล่นโป๊กเกอร์ได้จากทุกที่ จะชวนเพื่อนมาลองเสี่ยงดวงกันสักตา หรือเข้าสู่ระบบเพื่อบันทึกความคืบหน้าและโชว์ฝีมือให้คนอื่นเห็นก็ได้ สนุกกับโป๊กเกอร์ได้โดยไม่ต้องใช้เหรียญหรือชิป และไม่ต้องจ่ายเงิน",
+    learnmore: "อ่านเพิ่มเติม",
   },
   "zh-Hans": {
     label: "简体中文",
@@ -30,6 +32,7 @@ const aboutCopy = {
       "Transcend 888 是一款可以在浏览器中游玩的在线扑克游戏，作为 42 学校的 transcendence 项目开发。本项目不以营利为目的，将永久免费开放。",
     gameplay:
       "随时随地来一局扑克。你可以和朋友轻松玩几把，试试手气，也可以登录账号，记录游戏进度，秀出你的牌技。无需金币或筹码，也无需付费。",
+    learnmore: "了解更多",
   },
 } as const;
 
@@ -97,7 +100,7 @@ function AboutSection() {
               className="rounded-lg border-transparent bg-red-600 px-2.5 py-2 text-center font-bold text-white no-underline text-base
               "
             >
-              Learn More
+              {copy.learnmore}
             </Link>
           </Reveal>
         </div>
