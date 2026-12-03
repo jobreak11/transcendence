@@ -111,7 +111,8 @@
     "lobby": "Lobby",
     "trophies": "Trophies",
     "nofriends": "No friends yet",
-    "notrophies": "No trophies unlocked yet"
+    "notrophies": "No trophies unlocked yet",
+    "messageHere": "Type a message..."
   },
 
   "auth": {

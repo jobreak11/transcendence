@@ -163,7 +163,7 @@ function formatTimestamp(dateInput?: string | Date): { timestamp: string; rawCre
 }
 
 export default function GlobalChat() {
-	const t = useTranslations("lobby");
+	const t = useTranslations();
 	const [isOpen, setIsOpen] = useState(false);
 	const pathname = usePathname();
 	const router = useRouter();
@@ -654,7 +654,7 @@ export default function GlobalChat() {
 			onClick={() => setIsOpen((open) => !open)}
 			className="flex h-full flex-1 items-center justify-between px-4 border-b-[1.5px] border-[#1D1D1D] bg-[#7E090B] text-left text-sm font-semibold hover:bg-[#B23441] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FFD700]"
 		>
-			<span>{t("globalChatTitle")}</span>
+			<span>{t("lobby.globalChatTitle")}</span>
 			<span aria-hidden="true">{isOpen ? "−" : "+"}</span>
 		</button>
 		<button
@@ -752,7 +752,7 @@ export default function GlobalChat() {
 				[&::-webkit-scrollbar]:w-2"
 				>
 				{displayMessages.length === 0 && (
-					<div className="text-neutral-600 italic">No messages</div>
+					<div className="text-neutral-600 italic">{t("lobby.noMessagesSayHello")}</div>
 				)}
 				{displayMessages.map((msg) => {
 					const color = getTextColor(msg.roomType);
@@ -805,7 +805,7 @@ export default function GlobalChat() {
 					type="text"
 					value={inputText}
 					onChange={(e) => setInputText(e.target.value)}
-					placeholder={isConnected ? 'Type a message...' : 'Connecting to chat...'}
+					placeholder={isConnected ? t("common.messageHere") : t("lobby.connecting")}
 					disabled={!isConnected}
 					className="bg-transparent flex-1 flex-col text-wrap w-full outline-none text-white/70 text-sm placeholder:text-white/30"
 					/>
@@ -814,7 +814,7 @@ export default function GlobalChat() {
 					disabled={!inputText.trim() || rooms.length === 0 || !isConnected}
 					className="bg-neutral-800 hover:bg-neutral-700 border border-neutral-600 px-3 py-1 rounded text-neutral-200 text-xs disabled:opacity-40"
 					>
-					Send
+					{t("lobby.send")}
 					</button>
 
 					<div className="relative group flex items-center">
@@ -855,11 +855,11 @@ export default function GlobalChat() {
 			>
 				<div className="flex-1 w-full flex flex-col mt-4">
 				<div className="flex justify-between items-center px-4 py-2 border-b-[1.5px] border-[#7E090B] text-white font-semibold tracking-wider">
-					<span>FRIENDS</span>
+					<span>{t("profile.friends")}</span>
 				</div>
 				<div className="p-3 flex flex-col gap-2 mt-2">
 					{friends.length === 0 && (
-					<div className="text-yellow-300 p-1 text-[11px]">No friends found</div>
+					<div className="text-yellow-300 p-1 text-[11px]">{t("common.nofriends")}</div>
 					)}
 					{friends.map((friend, idx) => {
 					const friendUserId = resolveFriendUserId(friend);
