@@ -1,6 +1,37 @@
 # Game Gateway: Hand Lifecycle
 
-This folder implements the authenticated Socket.IO `/game` namespace and the server-side poker hand lifecycle. The gateway handles connections and events; [`game-gameway.service.ts`](./game-gameway.service.ts) owns the rules, state transitions, payouts, and match completion.
+Implements the authenticated Socket.IO `/game` namespace and the server-side poker hand lifecycle. The gateway handles connections and events; [`game-gameway.service.ts`](./game-gameway.service.ts) owns the rules, state transitions, payouts, and match completion following by the poker rules.
+
+## Poker rules
+
+The game uses Texas Hold'em. Each player receives two private hole cards and can use them with the five community cards to make their best five-card hand.
+
+### Betting and hand flow
+
+1. The dealer button rotates between hands. Players post the small and big blinds; the heads-up button posts the small blind. A table may also require an ante.
+2. Preflop betting starts after the hole cards are dealt. The board is then dealt as three cards for the flop, one for the turn, and one for the river, with a betting round after each deal.
+3. On their turn, a player may fold, check when no bet is due, call the outstanding bet, or raise. Raises must meet the minimum raise unless the player is committing their entire remaining stack. A player with no chips left is all-in and takes no further actions.
+4. If only one player remains unfolded, they win the pot. Otherwise, after betting ends, the remaining players' best five-card hands are compared.
+
+### Hand rankings
+
+From strongest to weakest:
+
+1. Straight flush
+2. Four of a kind
+3. Full house
+4. Flush
+5. Straight
+6. Three of a kind
+7. Two pair
+8. One pair
+9. High card
+
+The server evaluates all five-card combinations available from a player's hole and community cards. Aces can be high or low in a straight (A-2-3-4-5). When hands have the same category, their rank values and kickers break the tie; equal hands tie.
+
+### Pots and payouts
+
+At showdown, each player competes only for the pot layers they contributed to; folded players are not eligible to win. Contributions above the amount a player could match form side pots. Each pot or side pot is awarded to its best eligible hand, and tied winners split it as evenly as possible.
 
 ## 1. Connect and enter the game room
 
@@ -39,37 +70,6 @@ In order, `startHand()`:
 7. If no action is possible (for example, players are already all-in), advances rounds as needed. Otherwise `emitState()` sends the public state to the table room and starts the action timer.
 
 `publicState()` deliberately sends shared table information, not the deck or players' hole cards. Those cards are sent separately to each player's private room.
-
-## Poker rules
-
-The game uses Texas Hold'em. Each player receives two private hole cards and can use them with the five community cards to make their best five-card hand.
-
-### Betting and hand flow
-
-1. The dealer button rotates between hands. Players post the small and big blinds; the heads-up button posts the small blind. A table may also require an ante.
-2. Preflop betting starts after the hole cards are dealt. The board is then dealt as three cards for the flop, one for the turn, and one for the river, with a betting round after each deal.
-3. On their turn, a player may fold, check when no bet is due, call the outstanding bet, or raise. Raises must meet the minimum raise unless the player is committing their entire remaining stack. A player with no chips left is all-in and takes no further actions.
-4. If only one player remains unfolded, they win the pot. Otherwise, after betting ends, the remaining players' best five-card hands are compared.
-
-### Hand rankings
-
-From strongest to weakest:
-
-1. Straight flush
-2. Four of a kind
-3. Full house
-4. Flush
-5. Straight
-6. Three of a kind
-7. Two pair
-8. One pair
-9. High card
-
-The server evaluates all five-card combinations available from a player's hole and community cards. Aces can be high or low in a straight (A-2-3-4-5). When hands have the same category, their rank values and kickers break the tie; equal hands tie.
-
-### Pots and payouts
-
-At showdown, each player competes only for the pot layers they contributed to; folded players are not eligible to win. Contributions above the amount a player could match form side pots. Each pot or side pot is awarded to its best eligible hand, and tied winners split it as evenly as possible.
 
 ## 4. Player actions and betting rounds
 

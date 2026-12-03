@@ -1,6 +1,6 @@
 # Game WebSocket Events
 
-These TypeScript namespaces define the client-side event names and payload contracts for the Socket.IO `/game` namespace. The event-name prefix is `game`; it is separate from the Socket.IO namespace itself. The corresponding NestJS handlers are in `src/api/websocket/game-gateway/`.
+Define the client-side event names and payload contracts for the Socket.IO `/game` namespace. The event-name prefix is `game`; it is separate from the Socket.IO namespace itself. The corresponding NestJS handlers are in `src/api/websocket/game-gateway/`.
 
 The client contracts are compile-time types. The server validates incoming payloads with Zod pipes, and gets the authenticated player ID from the socket token rather than trusting a client-supplied player ID.
 
@@ -42,8 +42,8 @@ The lobby normally starts a regular game through its lobby service. The `game:st
 
 ## Source files
 
-- [`game-events.ts`](./game-events.ts) — start and player-readiness events.
-- [`poker/poker-events.ts`](./poker/poker-events.ts) — poker state, actions, sync, and private cards.
-- [`chat/chat-events.ts`](./chat/chat-events.ts) — table chat payloads and events.
+- [`game-events.ts`](src/dockers/nestjs/saves/src/api/websocket/game-gateway/events/game.event.ts) — start and player-readiness events.
+- [`poker/poker-events.ts`](src/dockers/nestjs/saves/src/api/websocket/game-gateway/events/poker.event.ts) — poker state, actions, sync, and private cards.
+- [`chat/chat-events.ts`](src/dockers/nestjs/saves/src/api/websocket/game-gateway/events/game-chat.event.ts) — table chat payloads and events.
 - [`exception/exception-events.ts`](./exception/exception-events.ts) — shared WebSocket exception event name.
 - [`game-event.namespace.ts`](./game-event.namespace.ts) — `game` event prefix.

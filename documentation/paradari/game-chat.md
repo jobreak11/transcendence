@@ -1,6 +1,6 @@
 # Main Chat Gateway and Game Chat
 
-This folder implements the general-purpose chat gateway on the main Socket.IO namespace (`/`). Game chat is handled separately by the `/game` gateway. They both deliver messages, but use different room identities, authorization rules, and retention.
+Implements the general-purpose chat gateway on the main Socket.IO namespace (`/`). Game chat is handled separately by the `/game` gateway. They both deliver messages, but use different room identities, authorization rules, and retention.
 
 ## Main chat flow
 
