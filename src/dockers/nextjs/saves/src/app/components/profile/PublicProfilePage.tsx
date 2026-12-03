@@ -166,15 +166,7 @@ function PublicProfileContent({ tagId }: PublicProfilePageProps) {
           aria-label={t("profile.profileNavigation")}
         >
 
-          <BackButton fallbackHref="/lobby" label={t(("profile.backToLobby"))} />
-          {/* <Link
-            href="/lobby"
-            className="inline-flex items-center gap-2 text-sm text-neutral-300 transition hover:text-amber-300"
-          >
-            <span aria-hidden="true">←</span>
-            {t("profile.backToLobby")}
-          </Link> */}
-
+          <BackButton fallbackHref="/lobby" label={t(("history.back"))} />
           <Link
             href="/profile"
             className="text-sm text-neutral-400 underline-offset-4 transition hover:text-white hover:underline"

@@ -153,7 +153,7 @@ export default function FriendRequestButton({
           type="button"
           onClick={handleSendRequest}
           disabled={!targetTagId || pendingAction !== "idle"}
-          className="rounded-md bg-red-700 px-5 py-2 font-semibold text-white transition hover:bg-red-600 disabled:cursor-not-allowed disabled:bg-neutral-700 disabled:text-neutral-400"
+          className="text-2xl"
         >
           {pendingAction === "sending" ? t("sending") : t("addFriend")}
         </button>

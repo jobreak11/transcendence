@@ -1,5 +1,5 @@
 import React from 'react'
-import './global.css'
+import './globals.css'
 import './style.css'
 import LanguageProvider from './components/language/LanguageProvider'
 
@@ -13,7 +13,7 @@ export default function RootLayout({
       <body className='max-w-screen overflow-x-hidden'>
         <LanguageProvider>
           {children}
-          </LanguageProvider>
+        </LanguageProvider>
       </body>
     </html>
   );

@@ -2068,6 +2068,7 @@ export interface components {
             /**
              * @description user uuid
 <<<<<<< HEAD
+<<<<<<< HEAD
              * @example 01a23b3a-b8dc-7090-8ab2-21e83ce5d01c
 =======
 <<<<<<< HEAD
@@ -2080,10 +2081,14 @@ export interface components {
              * @example 01a23a3d-6985-76dd-a0cd-35b2531e1aef
 >>>>>>> paradari_postmerge2
 >>>>>>> origin/main
+=======
+             * @example 01a23ac6-1947-74a0-a26d-0028bea21e6b
+>>>>>>> origin/frontend_pages7
              */
             userId: string;
             /**
              * @description chat room uuid
+<<<<<<< HEAD
 <<<<<<< HEAD
              * @example 01a23b3a-b8de-7124-9573-d7c2ac03cd7d
 =======
@@ -2097,6 +2102,9 @@ export interface components {
              * @example 01a23a3d-6986-76fa-9aa1-4133d0320747
 >>>>>>> paradari_postmerge2
 >>>>>>> origin/main
+=======
+             * @example 01a23ac6-1948-7337-b06b-269d5b7233d8
+>>>>>>> origin/frontend_pages7
              */
             chatRoomId: string;
             /**
@@ -2560,6 +2568,7 @@ export interface components {
             /**
              * @description title uuid linked to this achievement.
 <<<<<<< HEAD
+<<<<<<< HEAD
              * @example 01a23b3a-b8f3-75ee-a034-1b8e078d5c40
 =======
 <<<<<<< HEAD
@@ -2572,10 +2581,14 @@ export interface components {
              * @example 01a23a3d-6993-730c-9915-8ebfea4bb797
 >>>>>>> paradari_postmerge2
 >>>>>>> origin/main
+=======
+             * @example 01a23ac6-1956-737c-90df-8e4ec01d59ff
+>>>>>>> origin/frontend_pages7
              */
             titleId: string | null;
             /**
              * @description trophy uuid linked to this achievement
+<<<<<<< HEAD
 <<<<<<< HEAD
              * @example 01a23b3a-b8f3-75ee-a034-1c4c6ef8ee44
 =======
@@ -2589,11 +2602,15 @@ export interface components {
              * @example 01a23a3d-6993-730c-9915-905cc48d1c73
 >>>>>>> paradari_postmerge2
 >>>>>>> origin/main
+=======
+             * @example 01a23ac6-1956-737c-90df-92824b46ac91
+>>>>>>> origin/frontend_pages7
              */
             trophyId: string | null;
             /**
              * Format: date-time
              * @description the time this achivement was created
+<<<<<<< HEAD
 <<<<<<< HEAD
              * @example 2026-12-03T09:27:13.907Z
 =======
@@ -2607,6 +2624,9 @@ export interface components {
              * @example 2026-12-03T04:50:32.979Z
 >>>>>>> paradari_postmerge2
 >>>>>>> origin/main
+=======
+             * @example 2026-12-03T07:19:50.870Z
+>>>>>>> origin/frontend_pages7
              */
             createdAt: string;
             /** @description the title details */
@@ -2617,6 +2637,7 @@ export interface components {
         GetUserAchievementDto: {
             /**
              * @description the uuid of user that have this achievement
+<<<<<<< HEAD
 <<<<<<< HEAD
              * @example 01a23b3a-b8f3-75ee-a034-26e193edb2d2
 =======
@@ -2630,10 +2651,14 @@ export interface components {
              * @example 01a23a3d-6994-76a2-b304-dabd873ecd1e
 >>>>>>> paradari_postmerge2
 >>>>>>> origin/main
+=======
+             * @example 01a23ac6-1956-737c-90df-9b8f95e18214
+>>>>>>> origin/frontend_pages7
              */
             userId: string;
             /**
              * @description this uuid of the achievement this user got
+<<<<<<< HEAD
 <<<<<<< HEAD
              * @example 01a23b3a-b8f3-75ee-a034-29120de2c60f
 =======
@@ -2647,11 +2672,15 @@ export interface components {
              * @example 01a23a3d-6994-76a2-b304-dfa4c667add1
 >>>>>>> paradari_postmerge2
 >>>>>>> origin/main
+=======
+             * @example 01a23ac6-1956-737c-90df-9e4b21bba690
+>>>>>>> origin/frontend_pages7
              */
             achievementId: string;
             /**
              * Format: date-time
              * @description the date when this user got the achievement
+<<<<<<< HEAD
 <<<<<<< HEAD
              * @example 2026-12-03T09:27:13.907Z
 =======
@@ -2665,6 +2694,9 @@ export interface components {
              * @example 2026-12-03T04:50:32.980Z
 >>>>>>> paradari_postmerge2
 >>>>>>> origin/main
+=======
+             * @example 2026-12-03T07:19:50.870Z
+>>>>>>> origin/frontend_pages7
              */
             unlockedAt: string;
             /** @description the achievement data */
@@ -2682,6 +2714,7 @@ export interface components {
             /**
              * @description the uuid
 <<<<<<< HEAD
+<<<<<<< HEAD
              * @example 01a23b3a-b8f2-759f-9470-544304dc320b
 =======
 <<<<<<< HEAD
@@ -2694,6 +2727,9 @@ export interface components {
              * @example 01a23a3d-6993-730c-9915-8a6486c495a7
 >>>>>>> paradari_postmerge2
 >>>>>>> origin/main
+=======
+             * @example 01a23ac6-1955-7744-bd4f-c4aa80a44988
+>>>>>>> origin/frontend_pages7
              */
             id: string;
             /**
@@ -2714,6 +2750,7 @@ export interface components {
             /**
              * @description title uuid linked to this achievement.
 <<<<<<< HEAD
+<<<<<<< HEAD
              * @example 01a23b3a-b8f3-75ee-a034-1b8e078d5c40
 =======
 <<<<<<< HEAD
@@ -2726,10 +2763,14 @@ export interface components {
              * @example 01a23a3d-6993-730c-9915-8ebfea4bb797
 >>>>>>> paradari_postmerge2
 >>>>>>> origin/main
+=======
+             * @example 01a23ac6-1956-737c-90df-8e4ec01d59ff
+>>>>>>> origin/frontend_pages7
              */
             titleId: string | null;
             /**
              * @description trophy uuid linked to this achievement
+<<<<<<< HEAD
 <<<<<<< HEAD
              * @example 01a23b3a-b8f3-75ee-a034-1c4c6ef8ee44
 =======
@@ -2743,11 +2784,15 @@ export interface components {
              * @example 01a23a3d-6993-730c-9915-905cc48d1c73
 >>>>>>> paradari_postmerge2
 >>>>>>> origin/main
+=======
+             * @example 01a23ac6-1956-737c-90df-92824b46ac91
+>>>>>>> origin/frontend_pages7
              */
             trophyId: string | null;
             /**
              * Format: date-time
              * @description the time this achivement was created
+<<<<<<< HEAD
 <<<<<<< HEAD
              * @example 2026-12-03T09:27:13.907Z
 =======
@@ -2761,6 +2806,9 @@ export interface components {
              * @example 2026-12-03T04:50:32.979Z
 >>>>>>> paradari_postmerge2
 >>>>>>> origin/main
+=======
+             * @example 2026-12-03T07:19:50.870Z
+>>>>>>> origin/frontend_pages7
              */
             createdAt: string;
             /** @description the title details */
@@ -2787,6 +2835,7 @@ export interface components {
             /**
              * @description title uuid linked to this achievement.
 <<<<<<< HEAD
+<<<<<<< HEAD
              * @example 01a23b3a-b8f3-75ee-a034-1b8e078d5c40
 =======
 <<<<<<< HEAD
@@ -2799,10 +2848,14 @@ export interface components {
              * @example 01a23a3d-6993-730c-9915-8ebfea4bb797
 >>>>>>> paradari_postmerge2
 >>>>>>> origin/main
+=======
+             * @example 01a23ac6-1956-737c-90df-8e4ec01d59ff
+>>>>>>> origin/frontend_pages7
              */
             titleId?: string | null;
             /**
              * @description trophy uuid linked to this achievement
+<<<<<<< HEAD
 <<<<<<< HEAD
              * @example 01a23b3a-b8f3-75ee-a034-1c4c6ef8ee44
 =======
@@ -2816,11 +2869,15 @@ export interface components {
              * @example 01a23a3d-6993-730c-9915-905cc48d1c73
 >>>>>>> paradari_postmerge2
 >>>>>>> origin/main
+=======
+             * @example 01a23ac6-1956-737c-90df-92824b46ac91
+>>>>>>> origin/frontend_pages7
              */
             trophyId?: string | null;
             /**
              * Format: date-time
              * @description the time this achivement was created
+<<<<<<< HEAD
 <<<<<<< HEAD
              * @example 2026-12-03T09:27:13.907Z
 =======
@@ -2834,12 +2891,16 @@ export interface components {
              * @example 2026-12-03T04:50:32.979Z
 >>>>>>> paradari_postmerge2
 >>>>>>> origin/main
+=======
+             * @example 2026-12-03T07:19:50.870Z
+>>>>>>> origin/frontend_pages7
              */
             createdAt?: string;
         };
         AchievementDto: {
             /**
              * @description the uuid
+<<<<<<< HEAD
 <<<<<<< HEAD
              * @example 01a23b3a-b8f2-759f-9470-544304dc320b
 =======
@@ -2853,6 +2914,9 @@ export interface components {
              * @example 01a23a3d-6993-730c-9915-8a6486c495a7
 >>>>>>> paradari_postmerge2
 >>>>>>> origin/main
+=======
+             * @example 01a23ac6-1955-7744-bd4f-c4aa80a44988
+>>>>>>> origin/frontend_pages7
              */
             id: string;
             /**
@@ -2873,6 +2937,7 @@ export interface components {
             /**
              * @description title uuid linked to this achievement.
 <<<<<<< HEAD
+<<<<<<< HEAD
              * @example 01a23b3a-b8f3-75ee-a034-1b8e078d5c40
 =======
 <<<<<<< HEAD
@@ -2885,10 +2950,14 @@ export interface components {
              * @example 01a23a3d-6993-730c-9915-8ebfea4bb797
 >>>>>>> paradari_postmerge2
 >>>>>>> origin/main
+=======
+             * @example 01a23ac6-1956-737c-90df-8e4ec01d59ff
+>>>>>>> origin/frontend_pages7
              */
             titleId: string | null;
             /**
              * @description trophy uuid linked to this achievement
+<<<<<<< HEAD
 <<<<<<< HEAD
              * @example 01a23b3a-b8f3-75ee-a034-1c4c6ef8ee44
 =======
@@ -2902,11 +2971,15 @@ export interface components {
              * @example 01a23a3d-6993-730c-9915-905cc48d1c73
 >>>>>>> paradari_postmerge2
 >>>>>>> origin/main
+=======
+             * @example 01a23ac6-1956-737c-90df-92824b46ac91
+>>>>>>> origin/frontend_pages7
              */
             trophyId: string | null;
             /**
              * Format: date-time
              * @description the time this achivement was created
+<<<<<<< HEAD
 <<<<<<< HEAD
              * @example 2026-12-03T09:27:13.907Z
 =======
@@ -2920,6 +2993,9 @@ export interface components {
              * @example 2026-12-03T04:50:32.979Z
 >>>>>>> paradari_postmerge2
 >>>>>>> origin/main
+=======
+             * @example 2026-12-03T07:19:50.870Z
+>>>>>>> origin/frontend_pages7
              */
             createdAt: string;
         };
@@ -2942,6 +3018,7 @@ export interface components {
             /**
              * @description title uuid linked to this achievement.
 <<<<<<< HEAD
+<<<<<<< HEAD
              * @example 01a23b3a-b8f3-75ee-a034-1b8e078d5c40
 =======
 <<<<<<< HEAD
@@ -2954,10 +3031,14 @@ export interface components {
              * @example 01a23a3d-6993-730c-9915-8ebfea4bb797
 >>>>>>> paradari_postmerge2
 >>>>>>> origin/main
+=======
+             * @example 01a23ac6-1956-737c-90df-8e4ec01d59ff
+>>>>>>> origin/frontend_pages7
              */
             titleId: string | null;
             /**
              * @description trophy uuid linked to this achievement
+<<<<<<< HEAD
 <<<<<<< HEAD
              * @example 01a23b3a-b8f3-75ee-a034-1c4c6ef8ee44
 =======
@@ -2971,11 +3052,15 @@ export interface components {
              * @example 01a23a3d-6993-730c-9915-905cc48d1c73
 >>>>>>> paradari_postmerge2
 >>>>>>> origin/main
+=======
+             * @example 01a23ac6-1956-737c-90df-92824b46ac91
+>>>>>>> origin/frontend_pages7
              */
             trophyId: string | null;
             /**
              * Format: date-time
              * @description the time this achivement was created
+<<<<<<< HEAD
 <<<<<<< HEAD
              * @example 2026-12-03T09:27:13.907Z
 =======
@@ -2989,12 +3074,16 @@ export interface components {
              * @example 2026-12-03T04:50:32.979Z
 >>>>>>> paradari_postmerge2
 >>>>>>> origin/main
+=======
+             * @example 2026-12-03T07:19:50.870Z
+>>>>>>> origin/frontend_pages7
              */
             createdAt: string;
         };
         UserAchievementDto: {
             /**
              * @description the uuid of user that have this achievement
+<<<<<<< HEAD
 <<<<<<< HEAD
              * @example 01a23b3a-b8f3-75ee-a034-26e193edb2d2
 =======
@@ -3008,10 +3097,14 @@ export interface components {
              * @example 01a23a3d-6994-76a2-b304-dabd873ecd1e
 >>>>>>> paradari_postmerge2
 >>>>>>> origin/main
+=======
+             * @example 01a23ac6-1956-737c-90df-9b8f95e18214
+>>>>>>> origin/frontend_pages7
              */
             userId: string;
             /**
              * @description this uuid of the achievement this user got
+<<<<<<< HEAD
 <<<<<<< HEAD
              * @example 01a23b3a-b8f3-75ee-a034-29120de2c60f
 =======
@@ -3025,11 +3118,15 @@ export interface components {
              * @example 01a23a3d-6994-76a2-b304-dfa4c667add1
 >>>>>>> paradari_postmerge2
 >>>>>>> origin/main
+=======
+             * @example 01a23ac6-1956-737c-90df-9e4b21bba690
+>>>>>>> origin/frontend_pages7
              */
             achievementId: string;
             /**
              * Format: date-time
              * @description the date when this user got the achievement
+<<<<<<< HEAD
 <<<<<<< HEAD
              * @example 2026-12-03T09:27:13.907Z
 =======
@@ -3043,12 +3140,16 @@ export interface components {
              * @example 2026-12-03T04:50:32.980Z
 >>>>>>> paradari_postmerge2
 >>>>>>> origin/main
+=======
+             * @example 2026-12-03T07:19:50.870Z
+>>>>>>> origin/frontend_pages7
              */
             unlockedAt: string;
         };
         TrophyDto: {
             /**
              * @description the id of the trophy
+<<<<<<< HEAD
 <<<<<<< HEAD
              * @example 01a23b3a-b8f3-75ee-a034-232877e7d887
 =======
@@ -3062,6 +3163,9 @@ export interface components {
              * @example 01a23a3d-6993-730c-9915-94d931b5279c
 >>>>>>> paradari_postmerge2
 >>>>>>> origin/main
+=======
+             * @example 01a23ac6-1956-737c-90df-94b899924a25
+>>>>>>> origin/frontend_pages7
              */
             id: string;
             /**
@@ -3084,6 +3188,7 @@ export interface components {
              * Format: date-time
              * @description the date this trophy unlocked to this user
 <<<<<<< HEAD
+<<<<<<< HEAD
              * @example 2026-12-03T09:27:13.910Z
 =======
 <<<<<<< HEAD
@@ -3096,6 +3201,9 @@ export interface components {
              * @example 2026-12-03T04:50:32.982Z
 >>>>>>> paradari_postmerge2
 >>>>>>> origin/main
+=======
+             * @example 2026-12-03T07:19:50.872Z
+>>>>>>> origin/frontend_pages7
              */
             unlockedAt: string;
             /** @description the trophy details */
@@ -3113,6 +3221,7 @@ export interface components {
             /**
              * @description the id of the trophy
 <<<<<<< HEAD
+<<<<<<< HEAD
              * @example 01a23b3a-b8f3-75ee-a034-232877e7d887
 =======
 <<<<<<< HEAD
@@ -3125,6 +3234,9 @@ export interface components {
              * @example 01a23a3d-6993-730c-9915-94d931b5279c
 >>>>>>> paradari_postmerge2
 >>>>>>> origin/main
+=======
+             * @example 01a23ac6-1956-737c-90df-94b899924a25
+>>>>>>> origin/frontend_pages7
              */
             id: string;
             /**
@@ -3178,6 +3290,7 @@ export interface components {
             /**
              * @description the uuid of the user that got this trophy
 <<<<<<< HEAD
+<<<<<<< HEAD
              * @example 01a23b3a-b8f6-75a4-b881-ecfd70267f70
 =======
 <<<<<<< HEAD
@@ -3190,10 +3303,14 @@ export interface components {
              * @example 01a23a3d-6995-72c7-8265-614f9254cc3b
 >>>>>>> paradari_postmerge2
 >>>>>>> origin/main
+=======
+             * @example 01a23ac6-1958-7654-801c-3ff3df53e359
+>>>>>>> origin/frontend_pages7
              */
             userId: string;
             /**
              * @description the uuid of the trophy
+<<<<<<< HEAD
 <<<<<<< HEAD
              * @example 01a23b3a-b8f6-75a4-b881-f3f20a1580b4
 =======
@@ -3207,11 +3324,15 @@ export interface components {
              * @example 01a23a3d-6996-73cf-8144-63aa09044bc8
 >>>>>>> paradari_postmerge2
 >>>>>>> origin/main
+=======
+             * @example 01a23ac6-1958-7654-801c-40abae225e8a
+>>>>>>> origin/frontend_pages7
              */
             trophyId: string;
             /**
              * Format: date-time
              * @description the date this trophy unlocked to this user
+<<<<<<< HEAD
 <<<<<<< HEAD
              * @example 2026-12-03T09:27:13.910Z
 =======
@@ -3225,6 +3346,9 @@ export interface components {
              * @example 2026-12-03T04:50:32.982Z
 >>>>>>> paradari_postmerge2
 >>>>>>> origin/main
+=======
+             * @example 2026-12-03T07:19:50.872Z
+>>>>>>> origin/frontend_pages7
              */
             unlockedAt: string;
         };
@@ -3232,6 +3356,7 @@ export interface components {
             /**
              * @description the uuid of the user that got this trophy
 <<<<<<< HEAD
+<<<<<<< HEAD
              * @example 01a23b3a-b8f6-75a4-b881-ecfd70267f70
 =======
 <<<<<<< HEAD
@@ -3244,10 +3369,14 @@ export interface components {
              * @example 01a23a3d-6995-72c7-8265-614f9254cc3b
 >>>>>>> paradari_postmerge2
 >>>>>>> origin/main
+=======
+             * @example 01a23ac6-1958-7654-801c-3ff3df53e359
+>>>>>>> origin/frontend_pages7
              */
             userId: string;
             /**
              * @description the uuid of the trophy
+<<<<<<< HEAD
 <<<<<<< HEAD
              * @example 01a23b3a-b8f6-75a4-b881-f3f20a1580b4
 =======
@@ -3261,11 +3390,15 @@ export interface components {
              * @example 01a23a3d-6996-73cf-8144-63aa09044bc8
 >>>>>>> paradari_postmerge2
 >>>>>>> origin/main
+=======
+             * @example 01a23ac6-1958-7654-801c-40abae225e8a
+>>>>>>> origin/frontend_pages7
              */
             trophyId: string;
             /**
              * Format: date-time
              * @description the date this trophy unlocked to this user
+<<<<<<< HEAD
 <<<<<<< HEAD
              * @example 2026-12-03T09:27:13.910Z
 =======
@@ -3279,6 +3412,9 @@ export interface components {
              * @example 2026-12-03T04:50:32.982Z
 >>>>>>> paradari_postmerge2
 >>>>>>> origin/main
+=======
+             * @example 2026-12-03T07:19:50.872Z
+>>>>>>> origin/frontend_pages7
              */
             unlockedAt: string;
         };
