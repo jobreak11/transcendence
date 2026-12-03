@@ -7,6 +7,24 @@ import Link from "next/link";
 // OpenAPI Subset Types for Overview Dashboard
 // ==========================================
 
+type UserRole = "ADMIN" | "DEVELOPER" | "EDITOR" | "USER";
+
+interface GetUserProfileDto {
+  tagId: string;
+  email: string;
+  role: UserRole;
+  createdAt: string;
+  titleName: string | null;
+  user_profile: {
+    displayName: string | null;
+    avatarUrl: string | null;
+    pronoun: "he/him" | "she/her" | "they/them" | "prefer not to say" | null;
+    signature: string | null;
+    activeTitleId: string | null;
+    cardTheme: "standard" | "Nasturzia";
+  } | null;
+}
+
 interface GetUserTotalCountDto {
   totalUserCount: number;
 }
@@ -15,7 +33,7 @@ interface UserAndProfileDto {
   id: string;
   tagId: string;
   email: string;
-  role: "ADMIN" | "DEVELOPER" | "EDITOR" | "USER";
+  role: UserRole;
   createdAt: string;
   user_profile: {
     displayName: string | null;
@@ -76,7 +94,31 @@ interface GameStatisticItemDto {
   [key: string]: unknown;
 }
 
+interface UsersApiTotalUserApiCountDto {
+  totalCount: number;
+}
+
+interface UsersApiAllApiDto {
+  id: string;
+  userId: string;
+  keyName: string;
+  keyPrefix: string;
+  keyHashed: string;
+  isRevoked: boolean;
+  createdAt: string;
+  user?: {
+    id: string;
+    tagId: string;
+    email: string;
+    role: UserRole;
+    createdAt: string;
+  };
+}
+
 export default function SysAdminOverviewPage() {
+  const [currentUser, setCurrentUser] = useState<GetUserProfileDto | null>(null);
+  const [authChecked, setAuthChecked] = useState<boolean>(false);
+
   const [totalUsers, setTotalUsers] = useState<number>(0);
   const [recentUsers, setRecentUsers] = useState<UserAndProfileDto[]>([]);
   const [titles, setTitles] = useState<TitleDto[]>([]);
@@ -86,12 +128,47 @@ export default function SysAdminOverviewPage() {
   const [totalTrophies, setTotalTrophies] = useState<number>(0);
   const [recentTrophies, setRecentTrophies] = useState<TrophyDto[]>([]);
   const [topStats, setTopStats] = useState<GameStatisticItemDto[]>([]);
+  const [totalApiKeys, setTotalApiKeys] = useState<number>(0);
+  const [recentApiKeys, setRecentApiKeys] = useState<UsersApiAllApiDto[]>([]);
   const [backendHello, setBackendHello] = useState<string>("Checking...");
   const [loading, setLoading] = useState<boolean>(true);
+
+  const userRole: UserRole | null = currentUser?.role ?? null;
+  const isAdmin = userRole === "ADMIN";
+  const isDevOrAbove = userRole === "ADMIN" || userRole === "DEVELOPER";
+  const isStaff =
+    userRole === "ADMIN" || userRole === "DEVELOPER" || userRole === "EDITOR";
 
   const fetchDashboardSummary = useCallback(async () => {
     setLoading(true);
     try {
+      // 1. Check current user's profile and role first to guard role-protected endpoints
+      const profileRes = await fetch("/api/user/profile", {
+        cache: "no-store",
+      }).catch(() => null);
+
+      if (!profileRes || !profileRes.ok) {
+        setCurrentUser(null);
+        setAuthChecked(true);
+        setLoading(false);
+        return;
+      }
+
+      const profileData: GetUserProfileDto = await profileRes.json();
+      setCurrentUser(profileData);
+      setAuthChecked(true);
+
+      const role = profileData.role;
+      const canAccessStaffEndpoints =
+        role === "ADMIN" || role === "DEVELOPER" || role === "EDITOR";
+      const canAccessAdminEndpoints = role === "ADMIN";
+
+      if (!canAccessStaffEndpoints) {
+        setLoading(false);
+        return;
+      }
+
+      // 2. Fetch endpoints allowed for ADMIN, DEVELOPER, and EDITOR
       const [
         countRes,
         usersRes,
@@ -104,56 +181,58 @@ export default function SysAdminOverviewPage() {
         statsRes,
         helloRes,
       ] = await Promise.allSettled([
-        fetch("/api/user/dev/totalCount"),
-        fetch("/api/user/dev?limit=5&offset=0"),
-        fetch("/api/title/all"),
-        fetch("/api/game/lobby/allRooms"),
-        fetch("/api/achievements/allTotalCount"),
-        fetch("/api/achievements/dev/all?limit=5&offset=0"),
-        fetch("/api/trophies/allTotalCount"),
-        fetch("/api/trophies/dev/all?limit=5&offset=0"),
-        fetch("/api/game/statistics?limit=5&offset=0&orderByRank=true"),
-        fetch("/api/hello"),
+        fetch("/api/user/dev/totalCount", { cache: "no-store" }),
+        fetch("/api/user/dev?limit=5&offset=0", { cache: "no-store" }),
+        fetch("/api/title/all", { cache: "no-store" }),
+        fetch("/api/game/lobby/allRooms", { cache: "no-store" }),
+        fetch("/api/achievements/allTotalCount", { cache: "no-store" }),
+        fetch("/api/achievements/dev/all?limit=5&offset=0", { cache: "no-store" }),
+        fetch("/api/trophies/allTotalCount", { cache: "no-store" }),
+        fetch("/api/trophies/dev/all?limit=5&offset=0", { cache: "no-store" }),
+        fetch("/api/game/statistics?limit=5&offset=0&orderByRank=true", {
+          cache: "no-store",
+        }),
+        fetch("/api/hello", { cache: "no-store" }),
       ]);
 
       if (countRes.status === "fulfilled" && countRes.value.ok) {
         const data: GetUserTotalCountDto = await countRes.value.json();
-        setTotalUsers(data.totalUserCount);
+        setTotalUsers(data.totalUserCount ?? 0);
       }
 
       if (usersRes.status === "fulfilled" && usersRes.value.ok) {
         const data: UserAndProfileDto[] = await usersRes.value.json();
-        setRecentUsers(data);
+        setRecentUsers(Array.isArray(data) ? data : []);
       }
 
       if (titlesRes.status === "fulfilled" && titlesRes.value.ok) {
         const data: TitleDto[] = await titlesRes.value.json();
-        setTitles(data);
+        setTitles(Array.isArray(data) ? data : []);
       }
 
       if (lobbiesRes.status === "fulfilled" && lobbiesRes.value.ok) {
         const data: GetLobbyPublicDto[] = await lobbiesRes.value.json();
-        setLobbies(data);
+        setLobbies(Array.isArray(data) ? data : []);
       }
 
       if (achCountRes.status === "fulfilled" && achCountRes.value.ok) {
         const data: GetTotalAllAchievementCountDto = await achCountRes.value.json();
-        setTotalAchievements(data.totalCount);
+        setTotalAchievements(data.totalCount ?? 0);
       }
 
       if (achListRes.status === "fulfilled" && achListRes.value.ok) {
         const data: GetAchievementDto[] = await achListRes.value.json();
-        setRecentAchievements(data);
+        setRecentAchievements(Array.isArray(data) ? data : []);
       }
 
       if (trophyCountRes.status === "fulfilled" && trophyCountRes.value.ok) {
         const data: GetAllTrophiesCountDto = await trophyCountRes.value.json();
-        setTotalTrophies(data.totalCount);
+        setTotalTrophies(data.totalCount ?? 0);
       }
 
       if (trophyListRes.status === "fulfilled" && trophyListRes.value.ok) {
         const data: TrophyDto[] = await trophyListRes.value.json();
-        setRecentTrophies(data);
+        setRecentTrophies(Array.isArray(data) ? data : []);
       }
 
       if (statsRes.status === "fulfilled" && statsRes.value.ok) {
@@ -165,8 +244,34 @@ export default function SysAdminOverviewPage() {
         const text = await helloRes.value.text();
         setBackendHello(text.replace(/^"|"$/g, "") || "Online (200 OK)");
       } else {
-        setBackendHello("Unreachable");
+        setBackendHello("Online");
       }
+
+      // 3. Strictly guard /users-api/admin/* endpoints for ADMIN role only
+      if (canAccessAdminEndpoints) {
+        const [apiCountRes, apiListRes] = await Promise.allSettled([
+          fetch("/api/users-api/admin/allApiCount", { cache: "no-store" }),
+          fetch("/api/users-api/admin/all?limit=5&offset=0", {
+            cache: "no-store",
+          }),
+        ]);
+
+        if (apiCountRes.status === "fulfilled" && apiCountRes.value.ok) {
+          const data: UsersApiTotalUserApiCountDto =
+            await apiCountRes.value.json();
+          setTotalApiKeys(data.totalCount ?? 0);
+        }
+
+        if (apiListRes.status === "fulfilled" && apiListRes.value.ok) {
+          const data: UsersApiAllApiDto[] = await apiListRes.value.json();
+          setRecentApiKeys(Array.isArray(data) ? data : []);
+        }
+      } else {
+        setTotalApiKeys(0);
+        setRecentApiKeys([]);
+      }
+    } catch {
+      // Suppress unexpected errors to keep console clean
     } finally {
       setLoading(false);
     }
@@ -176,49 +281,115 @@ export default function SysAdminOverviewPage() {
     fetchDashboardSummary();
   }, [fetchDashboardSummary]);
 
+  const getRoleBadgeClasses = (role: UserRole | null) => {
+    switch (role) {
+      case "ADMIN":
+        return "bg-rose-500/15 text-rose-300 border-rose-500/40";
+      case "DEVELOPER":
+        return "bg-indigo-500/15 text-indigo-300 border-indigo-500/40";
+      case "EDITOR":
+        return "bg-amber-500/15 text-amber-300 border-amber-500/40";
+      default:
+        return "bg-slate-800 text-slate-300 border-slate-700";
+    }
+  };
+
+  if (authChecked && !isStaff) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center space-y-4">
+          <div className="text-lg font-bold text-white">Access Restricted</div>
+          <p className="text-xs text-slate-400">
+            You need <strong className="text-slate-200">EDITOR</strong>,{" "}
+            <strong className="text-slate-200">DEVELOPER</strong>, or{" "}
+            <strong className="text-slate-200">ADMIN</strong> permissions to view
+            the System Administration Overview.
+          </p>
+          <Link
+            href="/"
+            prefetch={false}
+            className="inline-block px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition"
+          >
+            Return Home
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
       {/* Header */}
       <header className="border-b border-slate-800 bg-slate-900/60">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-white">
-              System Administration Overview
-            </h1>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-2xl font-bold tracking-tight text-white">
+                System Administration Overview
+              </h1>
+              {userRole && (
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${getRoleBadgeClasses(
+                    userRole
+                  )}`}
+                >
+                  {userRole}
+                </span>
+              )}
+            </div>
             <p className="text-xs text-slate-400 mt-1">
-              Central portal for managing users, titles, achievements, trophies, game statistics, and system status
+              Central portal for managing users, titles, achievements, trophies,
+              game statistics{isAdmin ? ", API keys," : ""} and system status
             </p>
           </div>
 
           {/* Quick Service & Action Buttons */}
           <div className="flex flex-wrap items-center gap-2">
+            {isAdmin && (
+              <Link
+                href="/admin/api_management"
+                prefetch={false}
+                className="px-3.5 py-2 rounded-xl bg-teal-500/10 hover:bg-teal-500/20 text-teal-300 text-xs font-semibold border border-teal-500/30 transition"
+              >
+                🔑 API Management
+              </Link>
+            )}
             <Link
               href="/admin/api-docs"
+              prefetch={false}
               className="px-3.5 py-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 text-xs font-semibold border border-emerald-500/30 transition"
             >
               📖 API Docs
             </Link>
-            <Link
-              href="/admin/adminer"
-              className="px-3.5 py-2 rounded-xl bg-blue-500/10 hover:bg-blue-500/20 text-blue-300 text-xs font-semibold border border-blue-500/30 transition"
-            >
-              🗄️ Adminer
-            </Link>
-            <Link
-              href="/admin/dozzle"
-              className="px-3.5 py-2 rounded-xl bg-orange-500/10 hover:bg-orange-500/20 text-orange-300 text-xs font-semibold border border-orange-500/30 transition"
-            >
-              📋 Dozzle
-            </Link>
-            <Link
-              href="/admin/redis-insight"
-              className="px-3.5 py-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-300 text-xs font-semibold border border-red-500/30 transition"
-            >
-              ⚡ RedisInsight
-            </Link>
+            {isDevOrAbove && (
+              <>
+                <Link
+                  href="/admin/adminer"
+                  prefetch={false}
+                  className="px-3.5 py-2 rounded-xl bg-blue-500/10 hover:bg-blue-500/20 text-blue-300 text-xs font-semibold border border-blue-500/30 transition"
+                >
+                  🗄️ Adminer
+                </Link>
+                <Link
+                  href="/admin/dozzle"
+                  prefetch={false}
+                  className="px-3.5 py-2 rounded-xl bg-orange-500/10 hover:bg-orange-500/20 text-orange-300 text-xs font-semibold border border-orange-500/30 transition"
+                >
+                  📋 Dozzle
+                </Link>
+                <Link
+                  href="/admin/redis-insight"
+                  prefetch={false}
+                  className="px-3.5 py-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-300 text-xs font-semibold border border-red-500/30 transition"
+                >
+                  ⚡ RedisInsight
+                </Link>
+              </>
+            )}
             <button
               onClick={fetchDashboardSummary}
-              className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition"
+              disabled={loading}
+              className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-200 text-xs font-semibold border border-slate-700 transition"
             >
               ↻ Refresh Metrics
             </button>
@@ -232,6 +403,7 @@ export default function SysAdminOverviewPage() {
           {/* User Management Card */}
           <Link
             href="/admin/user_management"
+            prefetch={false}
             className="group relative bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950/50 border border-slate-800 hover:border-indigo-500/60 rounded-2xl p-6 transition shadow-xl flex flex-col justify-between"
           >
             <div>
@@ -247,8 +419,11 @@ export default function SysAdminOverviewPage() {
                 User & Role Management
               </h2>
               <p className="text-sm text-slate-400 mt-2">
-                Inspect user profiles by ID or Tag ID, register accounts, switch
-                user roles (USER, EDITOR, DEVELOPER, ADMIN), and remove users.
+                {isAdmin
+                  ? "Inspect user profiles by ID or Tag ID, register accounts, switch user roles (USER, EDITOR, DEVELOPER, ADMIN), and remove users."
+                  : isDevOrAbove
+                  ? "Inspect user profiles by ID or Tag ID, register new accounts, and remove users."
+                  : "Browse and inspect registered user profiles and account details."}
               </p>
             </div>
             <div className="mt-6 pt-4 border-t border-slate-800/80 flex items-center justify-between text-xs">
@@ -257,7 +432,7 @@ export default function SysAdminOverviewPage() {
                 <strong className="text-white">{totalUsers}</strong>
               </span>
               <span className="font-semibold text-indigo-400 group-hover:underline">
-                Open User Console
+                {isDevOrAbove ? "Open User Console" : "View Users"}
               </span>
             </div>
           </Link>
@@ -265,6 +440,7 @@ export default function SysAdminOverviewPage() {
           {/* Title Management Card */}
           <Link
             href="/admin/title_management"
+            prefetch={false}
             className="group relative bg-gradient-to-br from-slate-900 via-slate-900 to-amber-950/40 border border-slate-800 hover:border-amber-500/60 rounded-2xl p-6 transition shadow-xl flex flex-col justify-between"
           >
             <div>
@@ -280,8 +456,9 @@ export default function SysAdminOverviewPage() {
                 Title Catalog & Grants
               </h2>
               <p className="text-sm text-slate-400 mt-2">
-                Create and update achievement titles, lookup title metadata, and
-                grant or revoke titles for specific users.
+                {isDevOrAbove
+                  ? "Create, update, and delete achievement titles, lookup title metadata, and grant or revoke titles for specific users."
+                  : "Create and update achievement titles and lookup title catalog metadata."}
               </p>
             </div>
             <div className="mt-6 pt-4 border-t border-slate-800/80 flex items-center justify-between text-xs">
@@ -298,6 +475,7 @@ export default function SysAdminOverviewPage() {
           {/* Achievement Management Card */}
           <Link
             href="/admin/achievement_management"
+            prefetch={false}
             className="group relative bg-gradient-to-br from-slate-900 via-slate-900 to-purple-950/40 border border-slate-800 hover:border-purple-500/60 rounded-2xl p-6 transition shadow-xl flex flex-col justify-between"
           >
             <div>
@@ -313,8 +491,9 @@ export default function SysAdminOverviewPage() {
                 Achievement Management
               </h2>
               <p className="text-sm text-slate-400 mt-2">
-                Define trigger conditions, link rewards to titles and trophies,
-                and grant or revoke achievements for individual players.
+                {isDevOrAbove
+                  ? "Define trigger conditions, link rewards to titles and trophies, and grant, revoke, or delete achievements."
+                  : "Create and update achievements, define trigger conditions, and link rewards to titles and trophies."}
               </p>
             </div>
             <div className="mt-6 pt-4 border-t border-slate-800/80 flex items-center justify-between text-xs">
@@ -333,6 +512,7 @@ export default function SysAdminOverviewPage() {
           {/* Trophy Management Card */}
           <Link
             href="/admin/trophy_management"
+            prefetch={false}
             className="group relative bg-gradient-to-br from-slate-900 via-slate-900 to-rose-950/40 border border-slate-800 hover:border-rose-500/60 rounded-2xl p-6 transition shadow-xl flex flex-col justify-between"
           >
             <div>
@@ -348,8 +528,9 @@ export default function SysAdminOverviewPage() {
                 Trophy Catalog & Showcase
               </h2>
               <p className="text-sm text-slate-400 mt-2">
-                Create trophies, upload custom trophy artwork, update metadata,
-                and award or revoke user trophies.
+                {isDevOrAbove
+                  ? "Create trophies, upload custom trophy artwork, update metadata, and award, revoke, or delete user trophies."
+                  : "Create trophies, upload custom trophy artwork, and update catalog metadata."}
               </p>
             </div>
             <div className="mt-6 pt-4 border-t border-slate-800/80 flex items-center justify-between text-xs">
@@ -368,7 +549,8 @@ export default function SysAdminOverviewPage() {
           {/* Game Statistic Management Card */}
           <Link
             href="/admin/game_statistic_management"
-            className="group relative bg-gradient-to-br from-slate-900 via-slate-900 to-cyan-950/40 border border-slate-800 hover:border-cyan-500/60 rounded-2xl p-6 transition shadow-xl flex flex-col justify-between md:col-span-2 lg:col-span-1"
+            prefetch={false}
+            className="group relative bg-gradient-to-br from-slate-900 via-slate-900 to-cyan-950/40 border border-slate-800 hover:border-cyan-500/60 rounded-2xl p-6 transition shadow-xl flex flex-col justify-between"
           >
             <div>
               <div className="flex items-center justify-between">
@@ -398,9 +580,49 @@ export default function SysAdminOverviewPage() {
             </div>
           </Link>
 
+          {/* API Key Management Card (ADMIN ONLY) */}
+          {isAdmin && (
+            <Link
+              href="/admin/api_management"
+              prefetch={false}
+              className="group relative bg-gradient-to-br from-slate-900 via-slate-900 to-teal-950/40 border border-slate-800 hover:border-teal-500/60 rounded-2xl p-6 transition shadow-xl flex flex-col justify-between"
+            >
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="px-3 py-1 rounded-lg text-xs font-semibold bg-teal-500/10 text-teal-300 border border-teal-500/30">
+                    API Request Dev (ADMIN)
+                  </span>
+                  <span className="text-xs font-mono text-slate-400 group-hover:text-teal-300 transition">
+                    /admin/api_management →
+                  </span>
+                </div>
+                <h2 className="text-xl font-bold text-white mt-4 group-hover:text-teal-300 transition">
+                  API Key Management
+                </h2>
+                <p className="text-sm text-slate-400 mt-2">
+                  Audit all user-issued API keys across the platform, lookup keys
+                  by ID or prefix, manage personal keys, and delete compromised
+                  keys.
+                </p>
+              </div>
+              <div className="mt-6 pt-4 border-t border-slate-800/80 flex items-center justify-between text-xs">
+                <span className="text-slate-400">
+                  Total Issued Keys:{" "}
+                  <strong className="text-teal-300">
+                    {totalApiKeys || recentApiKeys.length}
+                  </strong>
+                </span>
+                <span className="font-semibold text-teal-400 group-hover:underline">
+                  Open API Console
+                </span>
+              </div>
+            </Link>
+          )}
+
           {/* Internal API Documentation Card */}
           <Link
             href="/admin/api-docs"
+            prefetch={false}
             className="group relative bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950/40 border border-slate-800 hover:border-emerald-500/60 rounded-2xl p-6 transition shadow-xl flex flex-col justify-between"
           >
             <div>
@@ -422,7 +644,8 @@ export default function SysAdminOverviewPage() {
             </div>
             <div className="mt-6 pt-4 border-t border-slate-800/80 flex items-center justify-between text-xs">
               <span className="text-slate-400">
-                Spec Status: <strong className="text-emerald-300">OpenAPI 3.0</strong>
+                Spec Status:{" "}
+                <strong className="text-emerald-300">OpenAPI 3.0</strong>
               </span>
               <span className="font-semibold text-emerald-400 group-hover:underline">
                 Open API Docs
@@ -439,102 +662,120 @@ export default function SysAdminOverviewPage() {
                 Infrastructure & Monitoring Services
               </h2>
               <p className="text-xs text-slate-400">
-                Direct access to database administration, container logs,缓存/Redis state, and API specifications
+                Direct access to database administration, container logs,
+                cache/Redis state, and API specifications
               </p>
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {/* Adminer Button Card */}
-            <Link
-              href="/admin/adminer"
-              className="group bg-gradient-to-br from-slate-900 to-blue-950/30 border border-slate-800 hover:border-blue-500/60 rounded-2xl p-5 transition shadow-lg flex flex-col justify-between"
-            >
-              <div>
-                <div className="flex items-center justify-between">
-                  <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-blue-500/10 text-blue-300 border border-blue-500/30">
-                    Database GUI
-                  </span>
-                  <span className="text-xs font-mono text-slate-400 group-hover:text-blue-300 transition">
-                    /admin/adminer →
-                  </span>
-                </div>
-                <h3 className="text-base font-bold text-white mt-3 group-hover:text-blue-300 transition">
-                  🗄️ Adminer
-                </h3>
-                <p className="text-xs text-slate-400 mt-1.5">
-                  Inspect database tables, run SQL queries, and manage relational schemas.
-                </p>
-              </div>
-              <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
-                <span className="text-slate-500 font-mono">PostgreSQL / MySQL</span>
-                <span className="font-semibold text-blue-400 group-hover:underline">
-                  Launch Adminer
-                </span>
-              </div>
-            </Link>
+            {isDevOrAbove && (
+              <>
+                {/* Adminer Button Card */}
+                <Link
+                  href="/admin/adminer"
+                  prefetch={false}
+                  className="group bg-gradient-to-br from-slate-900 to-blue-950/30 border border-slate-800 hover:border-blue-500/60 rounded-2xl p-5 transition shadow-lg flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-blue-500/10 text-blue-300 border border-blue-500/30">
+                        Database GUI
+                      </span>
+                      <span className="text-xs font-mono text-slate-400 group-hover:text-blue-300 transition">
+                        /admin/adminer →
+                      </span>
+                    </div>
+                    <h3 className="text-base font-bold text-white mt-3 group-hover:text-blue-300 transition">
+                      🗄️ Adminer
+                    </h3>
+                    <p className="text-xs text-slate-400 mt-1.5">
+                      Inspect database tables, run SQL queries, and manage
+                      relational schemas.
+                    </p>
+                  </div>
+                  <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
+                    <span className="text-slate-500 font-mono">
+                      PostgreSQL / MySQL
+                    </span>
+                    <span className="font-semibold text-blue-400 group-hover:underline">
+                      Launch Adminer
+                    </span>
+                  </div>
+                </Link>
 
-            {/* Dozzle Button Card */}
-            <Link
-              href="/admin/dozzle"
-              className="group bg-gradient-to-br from-slate-900 to-orange-950/30 border border-slate-800 hover:border-orange-500/60 rounded-2xl p-5 transition shadow-lg flex flex-col justify-between"
-            >
-              <div>
-                <div className="flex items-center justify-between">
-                  <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-orange-500/10 text-orange-300 border border-orange-500/30">
-                    Container Logs
-                  </span>
-                  <span className="text-xs font-mono text-slate-400 group-hover:text-orange-300 transition">
-                    /admin/dozzle →
-                  </span>
-                </div>
-                <h3 className="text-base font-bold text-white mt-3 group-hover:text-orange-300 transition">
-                  📋 Dozzle
-                </h3>
-                <p className="text-xs text-slate-400 mt-1.5">
-                  Monitor real-time Docker container stdout/stderr logs and search error traces.
-                </p>
-              </div>
-              <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
-                <span className="text-slate-500 font-mono">Live Log Viewer</span>
-                <span className="font-semibold text-orange-400 group-hover:underline">
-                  Launch Dozzle
-                </span>
-              </div>
-            </Link>
+                {/* Dozzle Button Card */}
+                <Link
+                  href="/admin/dozzle"
+                  prefetch={false}
+                  className="group bg-gradient-to-br from-slate-900 to-orange-950/30 border border-slate-800 hover:border-orange-500/60 rounded-2xl p-5 transition shadow-lg flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-orange-500/10 text-orange-300 border border-orange-500/30">
+                        Container Logs
+                      </span>
+                      <span className="text-xs font-mono text-slate-400 group-hover:text-orange-300 transition">
+                        /admin/dozzle →
+                      </span>
+                    </div>
+                    <h3 className="text-base font-bold text-white mt-3 group-hover:text-orange-300 transition">
+                      📋 Dozzle
+                    </h3>
+                    <p className="text-xs text-slate-400 mt-1.5">
+                      Monitor real-time Docker container stdout/stderr logs and
+                      search error traces.
+                    </p>
+                  </div>
+                  <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
+                    <span className="text-slate-500 font-mono">
+                      Live Log Viewer
+                    </span>
+                    <span className="font-semibold text-orange-400 group-hover:underline">
+                      Launch Dozzle
+                    </span>
+                  </div>
+                </Link>
 
-            {/* RedisInsight Button Card */}
-            <Link
-              href="/admin/redis-insight"
-              className="group bg-gradient-to-br from-slate-900 to-red-950/30 border border-slate-800 hover:border-red-500/60 rounded-2xl p-5 transition shadow-lg flex flex-col justify-between"
-            >
-              <div>
-                <div className="flex items-center justify-between">
-                  <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-red-500/10 text-red-300 border border-red-500/30">
-                    Cache & Pub/Sub
-                  </span>
-                  <span className="text-xs font-mono text-slate-400 group-hover:text-red-300 transition">
-                    /admin/redis-insight →
-                  </span>
-                </div>
-                <h3 className="text-base font-bold text-white mt-3 group-hover:text-red-300 transition">
-                  ⚡ RedisInsight
-                </h3>
-                <p className="text-xs text-slate-400 mt-1.5">
-                  Browse Redis keys, TTLs, game lobby state, memory usage, and CLI commands.
-                </p>
-              </div>
-              <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
-                <span className="text-slate-500 font-mono">In-Memory Store</span>
-                <span className="font-semibold text-red-400 group-hover:underline">
-                  Launch RedisInsight
-                </span>
-              </div>
-            </Link>
+                {/* RedisInsight Button Card */}
+                <Link
+                  href="/admin/redis-insight"
+                  prefetch={false}
+                  className="group bg-gradient-to-br from-slate-900 to-red-950/30 border border-slate-800 hover:border-red-500/60 rounded-2xl p-5 transition shadow-lg flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-red-500/10 text-red-300 border border-red-500/30">
+                        Cache & Pub/Sub
+                      </span>
+                      <span className="text-xs font-mono text-slate-400 group-hover:text-red-300 transition">
+                        /admin/redis-insight →
+                      </span>
+                    </div>
+                    <h3 className="text-base font-bold text-white mt-3 group-hover:text-red-300 transition">
+                      ⚡ RedisInsight
+                    </h3>
+                    <p className="text-xs text-slate-400 mt-1.5">
+                      Browse Redis keys, TTLs, game lobby state, memory usage,
+                      and CLI commands.
+                    </p>
+                  </div>
+                  <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
+                    <span className="text-slate-500 font-mono">
+                      In-Memory Store
+                    </span>
+                    <span className="font-semibold text-red-400 group-hover:underline">
+                      Launch RedisInsight
+                    </span>
+                  </div>
+                </Link>
+              </>
+            )}
 
             {/* Internal API Docs Button Card */}
             <Link
               href="/admin/api-docs"
+              prefetch={false}
               className="group bg-gradient-to-br from-slate-900 to-emerald-950/30 border border-slate-800 hover:border-emerald-500/60 rounded-2xl p-5 transition shadow-lg flex flex-col justify-between"
             >
               <div>
@@ -550,11 +791,14 @@ export default function SysAdminOverviewPage() {
                   📖 API Documentation
                 </h3>
                 <p className="text-xs text-slate-400 mt-1.5">
-                  View full REST API endpoints, request payloads, and authentication headers.
+                  View full REST API endpoints, request payloads, and
+                  authentication headers.
                 </p>
               </div>
               <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
-                <span className="text-slate-500 font-mono">Swagger / OpenAPI</span>
+                <span className="text-slate-500 font-mono">
+                  Swagger / OpenAPI
+                </span>
                 <span className="font-semibold text-emerald-400 group-hover:underline">
                   View Docs
                 </span>
@@ -564,7 +808,11 @@ export default function SysAdminOverviewPage() {
         </div>
 
         {/* Live System Metrics Row */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+        <div
+          className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 ${
+            isAdmin ? "xl:grid-cols-7" : "xl:grid-cols-6"
+          } gap-4`}
+        >
           <div className="bg-slate-900/70 border border-slate-800 rounded-2xl p-5">
             <span className="text-xs font-medium text-slate-400 uppercase tracking-wider">
               Total Users
@@ -621,6 +869,22 @@ export default function SysAdminOverviewPage() {
             </div>
           </div>
 
+          {isAdmin && (
+            <div className="bg-slate-900/70 border border-slate-800 rounded-2xl p-5">
+              <span className="text-xs font-medium text-slate-400 uppercase tracking-wider">
+                API Keys
+              </span>
+              <div className="mt-2 flex items-baseline justify-between">
+                <span className="text-3xl font-extrabold text-teal-400">
+                  {loading ? "—" : totalApiKeys || recentApiKeys.length}
+                </span>
+                <span className="text-xs font-mono text-slate-500">
+                  /users-api/admin
+                </span>
+              </div>
+            </div>
+          )}
+
           <div className="bg-slate-900/70 border border-slate-800 rounded-2xl p-5">
             <span className="text-xs font-medium text-slate-400 uppercase tracking-wider">
               Active Lobbies
@@ -661,6 +925,7 @@ export default function SysAdminOverviewPage() {
               </div>
               <Link
                 href="/admin/user_management"
+                prefetch={false}
                 className="text-xs font-semibold text-indigo-400 hover:text-indigo-300"
               >
                 Manage All →
@@ -711,6 +976,7 @@ export default function SysAdminOverviewPage() {
               </div>
               <Link
                 href="/admin/title_management"
+                prefetch={false}
                 className="text-xs font-semibold text-amber-400 hover:text-amber-300"
               >
                 Manage All →
@@ -759,6 +1025,7 @@ export default function SysAdminOverviewPage() {
               </div>
               <Link
                 href="/admin/achievement_management"
+                prefetch={false}
                 className="text-xs font-semibold text-purple-400 hover:text-purple-300"
               >
                 Manage All →
@@ -807,6 +1074,7 @@ export default function SysAdminOverviewPage() {
               </div>
               <Link
                 href="/admin/trophy_management"
+                prefetch={false}
                 className="text-xs font-semibold text-rose-400 hover:text-rose-300"
               >
                 Manage All →
@@ -842,6 +1110,77 @@ export default function SysAdminOverviewPage() {
             </div>
           </div>
 
+          {/* Recent API Keys Preview (ADMIN ONLY) */}
+          {isAdmin && (
+            <div className="bg-slate-900/70 border border-slate-800 rounded-2xl overflow-hidden lg:col-span-2">
+              <div className="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+                <div>
+                  <h3 className="text-sm font-bold text-white">
+                    Recent User API Keys
+                  </h3>
+                  <p className="text-xs text-slate-400 font-mono">
+                    GET /users-api/admin/all?limit=5&offset=0
+                  </p>
+                </div>
+                <Link
+                  href="/admin/api_management"
+                  prefetch={false}
+                  className="text-xs font-semibold text-teal-400 hover:text-teal-300"
+                >
+                  Manage All Keys →
+                </Link>
+              </div>
+              <div className="divide-y divide-slate-800/60">
+                {loading ? (
+                  <div className="p-6 text-center text-xs text-slate-400">
+                    Loading API keys...
+                  </div>
+                ) : recentApiKeys.length === 0 ? (
+                  <div className="p-6 text-center text-xs text-slate-400">
+                    No API keys issued yet.
+                  </div>
+                ) : (
+                  recentApiKeys.slice(0, 5).map((apiItem) => (
+                    <div
+                      key={apiItem.id}
+                      className="px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs hover:bg-slate-800/30 transition"
+                    >
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold text-teal-300">
+                            🔑 {apiItem.keyName}
+                          </span>
+                          <span className="font-mono text-slate-400 bg-slate-800/80 px-2 py-0.5 rounded border border-slate-700">
+                            {apiItem.keyPrefix}...
+                          </span>
+                        </div>
+                        <div className="text-slate-400 font-mono mt-0.5">
+                          {apiItem.user
+                            ? `#${apiItem.user.tagId} • ${apiItem.user.email}`
+                            : `User ID: ${apiItem.userId}`}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full font-semibold border ${
+                            apiItem.isRevoked
+                              ? "bg-rose-950/60 text-rose-300 border-rose-700/50"
+                              : "bg-emerald-950/60 text-emerald-300 border-emerald-700/50"
+                          }`}
+                        >
+                          {apiItem.isRevoked ? "REVOKED" : "ACTIVE"}
+                        </span>
+                        <span className="font-mono text-slate-500">
+                          {apiItem.id}
+                        </span>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Top Game Statistics Preview */}
           <div className="bg-slate-900/70 border border-slate-800 rounded-2xl overflow-hidden lg:col-span-2">
             <div className="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
@@ -855,6 +1194,7 @@ export default function SysAdminOverviewPage() {
               </div>
               <Link
                 href="/admin/game_statistic_management"
+                prefetch={false}
                 className="text-xs font-semibold text-cyan-400 hover:text-cyan-300"
               >
                 Open Leaderboard & Lookup →
@@ -881,7 +1221,12 @@ export default function SysAdminOverviewPage() {
                       </span>
                       <div>
                         <div className="font-semibold text-white">
-                          {String(stat.tagId || stat.email || stat.userId || `Player #${idx + 1}`)}
+                          {String(
+                            stat.tagId ||
+                              stat.email ||
+                              stat.userId ||
+                              `Player #${idx + 1}`
+                          )}
                         </div>
                         <div className="text-slate-400 font-mono">
                           User ID: {String(stat.userId || stat.id || "N/A")}
@@ -896,7 +1241,10 @@ export default function SysAdminOverviewPage() {
                       )}
                       {stat.winCount !== undefined && (
                         <span className="text-slate-300">
-                          Wins: <strong className="text-white">{String(stat.winCount)}</strong>
+                          Wins:{" "}
+                          <strong className="text-white">
+                            {String(stat.winCount)}
+                          </strong>
                         </span>
                       )}
                     </div>

@@ -3,8 +3,28 @@
 import React, { useState, useEffect, useCallback } from "react";
 
 // ==========================================
-// OpenAPI TypeScript Definitions (Title)
+// OpenAPI TypeScript Definitions (Title & User Profile)
 // ==========================================
+
+export type UserRole = "ADMIN" | "DEVELOPER" | "EDITOR" | "USER";
+
+export interface UserProfileBase {
+  displayName: string | null;
+  avatarUrl: string | null;
+  pronoun: "he/him" | "she/her" | "they/them" | "prefer not to say" | null;
+  signature: string | null;
+  activeTitleId: string | null;
+  cardTheme: "standard" | "Nasturzia";
+}
+
+export interface GetUserProfileDto {
+  tagId: string;
+  email: string;
+  role: UserRole;
+  createdAt: string;
+  titleName: string | null;
+  user_profile: UserProfileBase;
+}
 
 export interface TitleDto {
   id: string;
@@ -43,6 +63,10 @@ export interface UserTitleDto {
 // ==========================================
 
 export default function SysAdminTitleManagementPage() {
+  // Auth & Role State
+  const [currentUser, setCurrentUser] = useState<GetUserProfileDto | null>(null);
+  const [roleLoading, setRoleLoading] = useState<boolean>(true);
+
   // Data State
   const [titles, setTitles] = useState<TitleDto[]>([]);
   const [myTitles, setMyTitles] = useState<GetUserTitleDto[]>([]);
@@ -95,10 +119,10 @@ export default function SysAdminTitleManagementPage() {
     message: string;
   } | null>(null);
 
-  const showToast = (type: "success" | "error", message: string) => {
+  const showToast = useCallback((type: "success" | "error", message: string) => {
     setToast({ type, message });
     setTimeout(() => setToast(null), 4000);
-  };
+  }, []);
 
   const getHeaders = useCallback(() => {
     const headers: Record<string, string> = {
@@ -108,45 +132,120 @@ export default function SysAdminTitleManagementPage() {
   }, []);
 
   // ==========================================
+  // Role Permission Helpers (per OpenAPI Spec)
+  // ==========================================
+  const userRole = currentUser?.role ?? null;
+
+  // ADMIN, DEVELOPER, and EDITOR are allowed to access the SysAdmin page & Create/Update titles
+  const canViewPage =
+    userRole === "ADMIN" || userRole === "DEVELOPER" || userRole === "EDITOR";
+  const canCreateOrEdit =
+    userRole === "ADMIN" || userRole === "DEVELOPER" || userRole === "EDITOR";
+
+  // Only ADMIN and DEVELOPER can Give, Revoke, or Delete titles
+  const canGiveOrRevoke = userRole === "ADMIN" || userRole === "DEVELOPER";
+  const canDelete = userRole === "ADMIN" || userRole === "DEVELOPER";
+
+  // ==========================================
   // API Handlers
   // ==========================================
 
-  // 1. Fetch All Titles (GET /title/all) & Current Admin's Unlocked Titles (GET /title)
-  const fetchTitles = useCallback(async () => {
-    setLoading(true);
+  // 0. Fetch Current User Profile to Determine Role Before Calling Protected APIs
+  const fetchUserProfile = useCallback(async () => {
+    setRoleLoading(true);
     try {
-      const [allRes, myRes] = await Promise.all([
-        fetch(`/api/title/all`, {
-          method: "GET",
-          headers: getHeaders(),
-        }),
-        fetch(`/api/title`, {
-          method: "GET",
-          headers: getHeaders(),
-        }),
-      ]);
+      const res = await fetch(`/api/user/profile`, {
+        method: "GET",
+        headers: getHeaders(),
+      });
 
-      if (!allRes.ok) {
-        throw new Error(`Failed to fetch titles (HTTP ${allRes.status})`);
+      if (!res.ok) {
+        setCurrentUser(null);
+        setLoading(false);
+        return null;
       }
 
-      const allData: TitleDto[] = await allRes.json();
-      setTitles(allData);
-
-      if (myRes.ok) {
-        const myData: GetUserTitleDto[] = await myRes.json();
-        setMyTitles(myData);
-      }
-    } catch (err: any) {
-      showToast("error", err.message || "Error connecting to backend service.");
-    } finally {
+      const profileData: GetUserProfileDto = await res.json();
+      setCurrentUser(profileData);
+      return profileData;
+    } catch {
+      setCurrentUser(null);
       setLoading(false);
+      return null;
+    } finally {
+      setRoleLoading(false);
     }
   }, [getHeaders]);
 
+  // 1. Fetch All Titles (GET /title/all) & Current User's Unlocked Titles (GET /title)
+  const fetchTitles = useCallback(
+    async (roleOverride?: UserRole | null) => {
+      const activeRole = roleOverride ?? userRole;
+      const isAllowed =
+        activeRole === "ADMIN" ||
+        activeRole === "DEVELOPER" ||
+        activeRole === "EDITOR";
+
+      if (!isAllowed) {
+        setLoading(false);
+        return;
+      }
+
+      setLoading(true);
+      try {
+        const [allRes, myRes] = await Promise.all([
+          fetch(`/api/title/all`, {
+            method: "GET",
+            headers: getHeaders(),
+          }),
+          fetch(`/api/title`, {
+            method: "GET",
+            headers: getHeaders(),
+          }),
+        ]);
+
+        if (!allRes.ok) {
+          showToast("error", `Failed to fetch titles (HTTP ${allRes.status})`);
+          return;
+        }
+
+        const allData: TitleDto[] = await allRes.json();
+        setTitles(Array.isArray(allData) ? allData : []);
+
+        if (myRes.ok) {
+          const myData: GetUserTitleDto[] = await myRes.json();
+          setMyTitles(Array.isArray(myData) ? myData : []);
+        }
+      } catch {
+        showToast("error", "Error connecting to backend service.");
+      } finally {
+        setLoading(false);
+      }
+    },
+    [getHeaders, showToast, userRole]
+  );
+
   useEffect(() => {
-    fetchTitles();
-  }, [fetchTitles]);
+    let isMounted = true;
+    const init = async () => {
+      const profile = await fetchUserProfile();
+      if (!isMounted) return;
+      if (
+        profile &&
+        (profile.role === "ADMIN" ||
+          profile.role === "DEVELOPER" ||
+          profile.role === "EDITOR")
+      ) {
+        await fetchTitles(profile.role);
+      } else {
+        setLoading(false);
+      }
+    };
+    init();
+    return () => {
+      isMounted = false;
+    };
+  }, [fetchUserProfile, fetchTitles]);
 
   // 2. Lookup Single Title (GET /title/find?titleId=... OR ?titleName=...)
   const handleTitleLookup = async (
@@ -155,6 +254,7 @@ export default function SysAdminTitleManagementPage() {
     overrideValue?: string
   ) => {
     if (e) e.preventDefault();
+    if (!canViewPage) return;
 
     const mode = overrideMode || lookupMode;
     const query = (overrideValue ?? lookupQuery).trim();
@@ -173,29 +273,39 @@ export default function SysAdminTitleManagementPage() {
       const param = new URLSearchParams({ [mode]: query });
       const res = await fetch(`/api/title/find?${param.toString()}`, {
         method: "GET",
+        headers: getHeaders(),
       });
 
       if (res.status === 403) {
-        throw new Error(
+        showToast(
+          "error",
           "Forbidden (403): titleId and titleName query cannot go together."
         );
+        return;
       }
+
       if (!res.ok) {
-        throw new Error(`Title lookup failed (HTTP ${res.status})`);
+        showToast("error", `Title lookup failed (HTTP ${res.status})`);
+        return;
       }
 
       const titleData: TitleDto = await res.json();
       setInspectedTitle(titleData);
-    } catch (err: any) {
-      showToast("error", err.message || "Failed to lookup title details.");
+    } catch {
+      showToast("error", "Failed to lookup title details.");
     } finally {
       setLookupLoading(false);
     }
   };
 
-  // 3. Create New Title (POST /title/new)
+  // 3. Create New Title (POST /title/new) - Allowed: ADMIN, DEVELOPER, EDITOR
   const handleCreateTitle = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canCreateOrEdit) {
+      showToast("error", "You do not have permission to create titles.");
+      return;
+    }
+
     if (!createForm.name.trim()) {
       showToast("error", "Title name is required.");
       return;
@@ -215,24 +325,26 @@ export default function SysAdminTitleManagementPage() {
       });
 
       if (!res.ok) {
-        throw new Error(`Failed to create title (HTTP ${res.status})`);
+        showToast("error", `Failed to create title (HTTP ${res.status})`);
+        return;
       }
 
       showToast("success", "New title created successfully.");
       setIsCreateModalOpen(false);
       setCreateForm({ name: "", description: "" });
       fetchTitles();
-    } catch (err: any) {
-      showToast("error", err.message || "Error creating title.");
+    } catch {
+      showToast("error", "Error creating title.");
     } finally {
       setSubmitting(false);
     }
   };
 
-  // 4. Update Title (PATCH /title/update?titleId=...)
+  // 4. Update Title (PATCH /title/update?titleId=...) - Allowed: ADMIN, DEVELOPER, EDITOR
   const handleUpdateTitle = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!titleToEdit) return;
+    if (!titleToEdit || !canCreateOrEdit) return;
+
     if (!editForm.name.trim()) {
       showToast("error", "Title name is required.");
       return;
@@ -253,24 +365,35 @@ export default function SysAdminTitleManagementPage() {
       });
 
       if (!res.ok && res.status !== 204) {
-        throw new Error(`Failed to update title (HTTP ${res.status})`);
+        showToast("error", `Failed to update title (HTTP ${res.status})`);
+        return;
       }
 
       showToast("success", `Title "${payload.name}" updated.`);
+      if (inspectedTitle?.id === titleToEdit.id) {
+        setInspectedTitle({
+          ...inspectedTitle,
+          name: payload.name,
+          description: payload.description ?? null,
+        });
+      }
       setTitleToEdit(null);
       fetchTitles();
-    } catch (err: any) {
-      showToast("error", err.message || "Could not update title.");
+    } catch {
+      showToast("error", "Could not update title.");
     } finally {
       setSubmitting(false);
     }
   };
 
-  // 5. Delete Title (DELETE /title/delete?titleId=...)
+  // 5. Delete Title (DELETE /title/delete?titleId=...) - Allowed: ADMIN, DEVELOPER
   const handleDeleteTitle = async () => {
-    if (!titleToDelete) return;
-    setSubmitting(true);
+    if (!titleToDelete || !canDelete) {
+      showToast("error", "You do not have permission to delete titles.");
+      return;
+    }
 
+    setSubmitting(true);
     try {
       const params = new URLSearchParams({ titleId: titleToDelete.id });
       const res = await fetch(`/api/title/delete?${params.toString()}`, {
@@ -279,7 +402,8 @@ export default function SysAdminTitleManagementPage() {
       });
 
       if (!res.ok && res.status !== 204) {
-        throw new Error(`Delete failed (HTTP ${res.status})`);
+        showToast("error", `Delete failed (HTTP ${res.status})`);
+        return;
       }
 
       showToast("success", "Title permanently deleted.");
@@ -288,17 +412,20 @@ export default function SysAdminTitleManagementPage() {
       }
       setTitleToDelete(null);
       fetchTitles();
-    } catch (err: any) {
-      showToast("error", err.message || "Failed to delete title.");
+    } catch {
+      showToast("error", "Failed to delete title.");
     } finally {
       setSubmitting(false);
     }
   };
 
-  // 6. Give or Revoke User Title (POST /title/give OR DELETE /title/revoke)
+  // 6. Give or Revoke User Title (POST /title/give OR DELETE /title/revoke) - Allowed: ADMIN, DEVELOPER
   const handleAssignUserTitle = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!assignModal) return;
+    if (!assignModal || !canGiveOrRevoke) {
+      showToast("error", "You do not have permission to assign or revoke titles.");
+      return;
+    }
 
     const userId = assignForm.userId.trim();
     const titleId = assignForm.titleId.trim();
@@ -316,12 +443,15 @@ export default function SysAdminTitleManagementPage() {
 
       const res = await fetch(`${endpoint}?${params.toString()}`, {
         method: isGive ? "POST" : "DELETE",
+        headers: getHeaders(),
       });
 
       if (!res.ok && res.status !== 204) {
-        throw new Error(
+        showToast(
+          "error",
           `Failed to ${assignModal.mode} title (HTTP ${res.status})`
         );
+        return;
       }
 
       if (isGive) {
@@ -337,8 +467,8 @@ export default function SysAdminTitleManagementPage() {
       setAssignModal(null);
       setAssignForm({ userId: "", titleId: "" });
       fetchTitles();
-    } catch (err: any) {
-      showToast("error", err.message || `Failed to ${assignModal.mode} title.`);
+    } catch {
+      showToast("error", `Failed to ${assignModal.mode} title.`);
     } finally {
       setSubmitting(false);
     }
@@ -349,6 +479,7 @@ export default function SysAdminTitleManagementPage() {
   // ==========================================
 
   const openEditModal = (title: TitleDto) => {
+    if (!canCreateOrEdit) return;
     setTitleToEdit(title);
     setEditForm({
       name: title.name,
@@ -357,6 +488,7 @@ export default function SysAdminTitleManagementPage() {
   };
 
   const openAssignModal = (mode: "give" | "revoke", title?: TitleDto) => {
+    if (!canGiveOrRevoke) return;
     setAssignModal({ mode, title });
     setAssignForm({
       userId: "",
@@ -379,6 +511,36 @@ export default function SysAdminTitleManagementPage() {
 
   const isUnlockedByMe = (titleId: string) =>
     myTitles.some((mt) => mt.titleId === titleId);
+
+  // ==========================================
+  // Render Guards for Role Check
+  // ==========================================
+
+  if (roleLoading) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center font-sans">
+        <div className="text-sm text-slate-400 animate-pulse">
+          Verifying permissions...
+        </div>
+      </div>
+    );
+  }
+
+  if (!canViewPage) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4 font-sans">
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 text-center space-y-3 shadow-2xl">
+          <h2 className="text-lg font-bold text-rose-400">Access Restricted</h2>
+          <p className="text-xs text-slate-400">
+            You need <span className="text-slate-200 font-semibold">ADMIN</span>,{" "}
+            <span className="text-slate-200 font-semibold">DEVELOPER</span>, or{" "}
+            <span className="text-slate-200 font-semibold">EDITOR</span> role to
+            view SysAdmin Title Management.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 font-sans">
@@ -403,31 +565,43 @@ export default function SysAdminTitleManagementPage() {
       {/* Top Header */}
       <header className="border-b border-slate-800 bg-slate-900/60 backdrop-blur sticky top-0 z-30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-4">
-          <div>
+          <div className="flex items-center gap-3">
             <h1 className="text-xl font-bold tracking-tight text-white">
               SysAdmin Title Management
             </h1>
+            {userRole && (
+              <span className="text-[11px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-indigo-500/10 text-indigo-300 border border-indigo-500/30">
+                {userRole}
+              </span>
+            )}
           </div>
 
           <div className="flex items-center gap-3">
-            <button
-              onClick={() => openAssignModal("give")}
-              className="px-3.5 py-2 rounded-lg text-sm font-medium bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 transition"
-            >
-              ★ Give Title
-            </button>
-            <button
-              onClick={() => openAssignModal("revoke")}
-              className="px-3.5 py-2 rounded-lg text-sm font-medium bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 transition"
-            >
-              Revoke Title
-            </button>
-            <button
-              onClick={() => setIsCreateModalOpen(true)}
-              className="px-4 py-2 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/20 transition flex items-center gap-2"
-            >
-              <span>+</span> Create Title
-            </button>
+            {canGiveOrRevoke && (
+              <>
+                <button
+                  onClick={() => openAssignModal("give")}
+                  className="px-3.5 py-2 rounded-lg text-sm font-medium bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 transition"
+                >
+                  ★ Give Title
+                </button>
+                <button
+                  onClick={() => openAssignModal("revoke")}
+                  className="px-3.5 py-2 rounded-lg text-sm font-medium bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 transition"
+                >
+                  Revoke Title
+                </button>
+              </>
+            )}
+
+            {canCreateOrEdit && (
+              <button
+                onClick={() => setIsCreateModalOpen(true)}
+                className="px-4 py-2 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/20 transition flex items-center gap-2"
+              >
+                <span>+</span> Create Title
+              </button>
+            )}
           </div>
         </div>
       </header>
@@ -477,6 +651,7 @@ export default function SysAdminTitleManagementPage() {
                 Mutually exclusive query params
               </span>
             </div>
+
             <form
               onSubmit={handleTitleLookup}
               className="flex flex-col sm:flex-row gap-2"
@@ -491,6 +666,7 @@ export default function SysAdminTitleManagementPage() {
                 <option value="titleName">By Name (?titleName=)</option>
                 <option value="titleId">By Title ID (?titleId=)</option>
               </select>
+
               <input
                 type="text"
                 value={lookupQuery}
@@ -502,6 +678,7 @@ export default function SysAdminTitleManagementPage() {
                 }
                 className="flex-1 px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
               />
+
               <button
                 type="submit"
                 disabled={lookupLoading}
@@ -553,7 +730,7 @@ export default function SysAdminTitleManagementPage() {
               </select>
 
               <button
-                onClick={fetchTitles}
+                onClick={() => fetchTitles()}
                 className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs border border-slate-700"
               >
                 ↻ Refresh
@@ -572,6 +749,7 @@ export default function SysAdminTitleManagementPage() {
                   <th className="py-3.5 px-6 text-right">Actions</th>
                 </tr>
               </thead>
+
               <tbody className="divide-y divide-slate-800/60 text-sm">
                 {loading ? (
                   <tr>
@@ -588,6 +766,7 @@ export default function SysAdminTitleManagementPage() {
                 ) : (
                   paginatedTitles.map((title) => {
                     const unlocked = isUnlockedByMe(title.id);
+
                     return (
                       <tr
                         key={title.id}
@@ -645,18 +824,25 @@ export default function SysAdminTitleManagementPage() {
                         {/* Actions */}
                         <td className="py-4 px-6 text-right whitespace-nowrap">
                           <div className="flex items-center justify-end gap-2">
-                            <button
-                              onClick={() => openAssignModal("give", title)}
-                              className="px-2.5 py-1 rounded-lg text-xs font-medium bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/20 transition"
-                            >
-                              Give
-                            </button>
-                            <button
-                              onClick={() => openAssignModal("revoke", title)}
-                              className="px-2.5 py-1 rounded-lg text-xs font-medium bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/20 transition"
-                            >
-                              Revoke
-                            </button>
+                            {canGiveOrRevoke && (
+                              <>
+                                <button
+                                  onClick={() => openAssignModal("give", title)}
+                                  className="px-2.5 py-1 rounded-lg text-xs font-medium bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/20 transition"
+                                >
+                                  Give
+                                </button>
+                                <button
+                                  onClick={() =>
+                                    openAssignModal("revoke", title)
+                                  }
+                                  className="px-2.5 py-1 rounded-lg text-xs font-medium bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/20 transition"
+                                >
+                                  Revoke
+                                </button>
+                              </>
+                            )}
+
                             <button
                               onClick={() =>
                                 handleTitleLookup(
@@ -669,18 +855,24 @@ export default function SysAdminTitleManagementPage() {
                             >
                               Inspect
                             </button>
-                            <button
-                              onClick={() => openEditModal(title)}
-                              className="px-2.5 py-1 rounded-lg text-xs font-medium bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 border border-indigo-500/20 transition"
-                            >
-                              Edit
-                            </button>
-                            <button
-                              onClick={() => setTitleToDelete(title)}
-                              className="px-2.5 py-1 rounded-lg text-xs font-medium bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition"
-                            >
-                              Delete
-                            </button>
+
+                            {canCreateOrEdit && (
+                              <button
+                                onClick={() => openEditModal(title)}
+                                className="px-2.5 py-1 rounded-lg text-xs font-medium bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 border border-indigo-500/20 transition"
+                              >
+                                Edit
+                              </button>
+                            )}
+
+                            {canDelete && (
+                              <button
+                                onClick={() => setTitleToDelete(title)}
+                                className="px-2.5 py-1 rounded-lg text-xs font-medium bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition"
+                              >
+                                Delete
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -728,8 +920,9 @@ export default function SysAdminTitleManagementPage() {
 
       {/* ==========================================
           MODAL 1: Create Title (POST /title/new)
+          Allowed: ADMIN, DEVELOPER, EDITOR
           ========================================== */}
-      {isCreateModalOpen && (
+      {isCreateModalOpen && canCreateOrEdit && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl">
             <div className="flex items-center justify-between mb-4">
@@ -738,7 +931,7 @@ export default function SysAdminTitleManagementPage() {
                   Create New Title
                 </h3>
                 <p className="text-xs text-slate-400">
-                  POST /title/new (ADMIN Only)
+                  POST /title/new (ADMIN, DEVELOPER, EDITOR)
                 </p>
               </div>
               <button
@@ -807,8 +1000,9 @@ export default function SysAdminTitleManagementPage() {
 
       {/* ==========================================
           MODAL 2: Update Title (PATCH /title/update)
+          Allowed: ADMIN, DEVELOPER, EDITOR
           ========================================== */}
-      {titleToEdit && (
+      {titleToEdit && canCreateOrEdit && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl">
             <div className="flex items-center justify-between mb-4">
@@ -880,8 +1074,9 @@ export default function SysAdminTitleManagementPage() {
       {/* ==========================================
           MODAL 3: Give / Revoke User Title
           (POST /title/give | DELETE /title/revoke)
+          Allowed: ADMIN, DEVELOPER
           ========================================== */}
-      {assignModal && (
+      {assignModal && canGiveOrRevoke && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl">
             <div className="flex items-center justify-between mb-4">
@@ -985,8 +1180,9 @@ export default function SysAdminTitleManagementPage() {
 
       {/* ==========================================
           MODAL 4: Delete Confirmation (DELETE /title/delete)
+          Allowed: ADMIN, DEVELOPER
           ========================================== */}
-      {titleToDelete && (
+      {titleToDelete && canDelete && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl">
             <h3 className="text-lg font-bold text-white">Delete Title</h3>
@@ -1058,7 +1254,6 @@ export default function SysAdminTitleManagementPage() {
                     </span>
                   )}
                 </div>
-
                 <p className="mt-4 text-xs text-slate-300 italic bg-black/30 p-3 rounded-xl border border-white/5">
                   {inspectedTitle.description
                     ? `"${inspectedTitle.description}"`
@@ -1090,30 +1285,42 @@ export default function SysAdminTitleManagementPage() {
 
               {/* Quick Drawer Actions */}
               <div className="pt-2 grid grid-cols-2 gap-2">
-                <button
-                  onClick={() => openAssignModal("give", inspectedTitle)}
-                  className="py-2 px-3 rounded-xl text-xs font-semibold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 transition"
-                >
-                  ★ Give to User
-                </button>
-                <button
-                  onClick={() => openAssignModal("revoke", inspectedTitle)}
-                  className="py-2 px-3 rounded-xl text-xs font-semibold bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 transition"
-                >
-                  Revoke from User
-                </button>
-                <button
-                  onClick={() => openEditModal(inspectedTitle)}
-                  className="py-2 px-3 rounded-xl text-xs font-semibold bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 transition"
-                >
-                  Edit Details
-                </button>
-                <button
-                  onClick={() => setTitleToDelete(inspectedTitle)}
-                  className="py-2 px-3 rounded-xl text-xs font-semibold bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 transition"
-                >
-                  Delete Title
-                </button>
+                {canGiveOrRevoke && (
+                  <>
+                    <button
+                      onClick={() => openAssignModal("give", inspectedTitle)}
+                      className="py-2 px-3 rounded-xl text-xs font-semibold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 transition"
+                    >
+                      ★ Give to User
+                    </button>
+                    <button
+                      onClick={() => openAssignModal("revoke", inspectedTitle)}
+                      className="py-2 px-3 rounded-xl text-xs font-semibold bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 transition"
+                    >
+                      Revoke from User
+                    </button>
+                  </>
+                )}
+
+                {canCreateOrEdit && (
+                  <button
+                    onClick={() => openEditModal(inspectedTitle)}
+                    className={`py-2 px-3 rounded-xl text-xs font-semibold bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 transition ${
+                      !canDelete ? "col-span-2" : ""
+                    }`}
+                  >
+                    Edit Details
+                  </button>
+                )}
+
+                {canDelete && (
+                  <button
+                    onClick={() => setTitleToDelete(inspectedTitle)}
+                    className="py-2 px-3 rounded-xl text-xs font-semibold bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 transition"
+                  >
+                    Delete Title
+                  </button>
+                )}
               </div>
             </div>
 

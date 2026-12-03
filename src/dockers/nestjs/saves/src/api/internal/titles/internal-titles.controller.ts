@@ -26,7 +26,8 @@ export class InternalTitlesController {
   }
 
   @ApiOkResponse({
-    type: [TitleDto]
+    type: () => TitleDto,
+    isArray: true
   })
   @ApiOperation({
     summary: "get all the titles available",
@@ -41,7 +42,8 @@ export class InternalTitlesController {
   }
 
   @ApiOkResponse({
-    type: [GetUserTitleDto]
+    type: () => GetUserTitleDto,
+    isArray: true
   })
   @ApiOperation({
     summary: "get all the titles available for this current user",
@@ -96,13 +98,13 @@ export class InternalTitlesController {
   @ApiOperation({
     summary: "create new title to database",
     description: "added new title to the website \
-      NOTE: Only for ADMIN Role \
+      NOTE: for ADMIN, DEVELOPER, and EDITOR role\
     "
   })
   @Post('new')
   @HttpCode(HttpStatus.CREATED)
   @UseGuards(RolesGuard)
-  @Roles(Role.ADMIN, Role.EDITOR)
+  @Roles(Role.ADMIN, Role.EDITOR, Role.DEVELOPER)
   createNewTitle(@Req() req: any, @Body(new ZodValidationPipe(CreateNewTitleSchema)) body: CreateNewTitleZodDto) {
 
     return this.titleService.createNewTitle(body);
@@ -110,7 +112,7 @@ export class InternalTitlesController {
 
   @ApiOperation({
     summary: "giver user a title",
-    description: "ADMIN only"
+    description: "ADMIN, and DEVELOPER role"
   })
   @ApiQuery({
     name: "userId",
@@ -127,7 +129,7 @@ export class InternalTitlesController {
   @Post('give')
   @HttpCode(HttpStatus.CREATED)
   @UseGuards(RolesGuard)
-  @Roles(Role.ADMIN, Role.EDITOR)
+  @Roles(Role.ADMIN, Role.DEVELOPER)
   giveUserTitle(
     @Req() req: any,
     @Query('userId', ParseUUIDPipe) userId: string,
@@ -143,7 +145,7 @@ export class InternalTitlesController {
 
   @ApiOperation({
     summary: "revoke title from the user",
-    description: "ADMIN Only"
+    description: "ADMIN and DEVELOPER role"
   })
   @ApiQuery({
     name: "userId",
@@ -160,7 +162,7 @@ export class InternalTitlesController {
   @Delete('revoke')
   @HttpCode(HttpStatus.NO_CONTENT)
   @UseGuards(RolesGuard)
-  @Roles(Role.ADMIN, Role.EDITOR)
+  @Roles(Role.ADMIN, Role.DEVELOPER)
   async revokeUserTitle(
     @Req() req: any,
     @Query('userId', ParseUUIDPipe) userId: string,
@@ -173,7 +175,7 @@ export class InternalTitlesController {
 
   @ApiOperation({
     summary: "update the title",
-    description: "update the target title id details"
+    description: "update the target title id details. for ADMIN, DEVELOPER, and EDITOR role"
   })
   @ApiQuery({
     name: "titleId",
@@ -184,7 +186,7 @@ export class InternalTitlesController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @Patch('update')
   @UseGuards(RolesGuard)
-  @Roles(Role.ADMIN, Role.EDITOR)
+  @Roles(Role.ADMIN, Role.DEVELOPER, Role.EDITOR)
   updateTitle(
     @Req() req: any, 
     @Query('titleId', ParseUUIDPipe) titleId: string,
@@ -196,7 +198,7 @@ export class InternalTitlesController {
 
   @ApiOperation({
     summary: "delete a title",
-    description: "delele a sepecific title by title id. ADMIN ONLY"
+    description: "delele a sepecific title by title id. ADMIN, and DEVELOPER role"
   })
   @ApiQuery({
     name: "titleId",
@@ -206,7 +208,7 @@ export class InternalTitlesController {
   })
   @Delete('delete')
   @UseGuards(RolesGuard)
-  @Roles(Role.ADMIN, Role.EDITOR)
+  @Roles(Role.ADMIN, Role.DEVELOPER)
   @HttpCode(HttpStatus.NO_CONTENT)
   async deleteTitle(
     @Req() req: any,

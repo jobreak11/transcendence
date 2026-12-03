@@ -15,7 +15,7 @@ import { ZodQueryValidationPipe } from "../../../pipes/ZodQueryValidationPipe.js
 import { QueryLimitOffsetDto, zodQueryLimitOffsetSchema } from "../../../zod-schemas/zod-query-limit-offset.schema.js";
 
 
-@ApiTags("Api Request")
+@ApiTags("Api Request Dev")
 @Controller('users-api/admin')
 @UseGuards(IpThrottlerGuard, JwtAuthGuard, RolesGuard, UserThrottlerGuard)
 @Roles(Role.ADMIN)

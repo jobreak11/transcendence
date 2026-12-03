@@ -43,6 +43,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** for ADMIN, DEVELOPER, and EDITOR Role */
         get: operations["InternalAuthController_adminAuthCheck"];
         put?: never;
         post?: never;
@@ -274,7 +275,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** set the role of the user */
+        /** set the role of the user, only ADMIN role */
         post: operations["InternalUsersDeveloperController_setUserRole"];
         delete?: never;
         options?: never;
@@ -293,7 +294,7 @@ export interface paths {
         put?: never;
         /**
          * Register a new user account
-         * @description register new user api for ADMIN role
+         * @description register new user api for ADMIN, and DEVELOPER role
          */
         post: operations["InternalUsersDeveloperController_create"];
         delete?: never;
@@ -314,7 +315,7 @@ export interface paths {
         post?: never;
         /**
          * Delete user from the database
-         * @description takes access_token from Authorization: Bearer header     and allow only role ADMIN and EDITOR to delete user
+         * @description takes access_token from Authorization: Bearer header     and allow only role ADMIN and DEVELOPER to delete user
          */
         delete: operations["InternalUsersDeveloperController_remove"];
         options?: never;
@@ -331,7 +332,7 @@ export interface paths {
         };
         /**
          * get multiple user info
-         * @description for ADMIN AND EDITOR
+         * @description for ADMIN, DEVELOPER, and EDITOR role
          */
         get: operations["InternalUsersDeveloperController_getBatchUsers"];
         put?: never;
@@ -349,6 +350,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** for ADMIN, DEVELOPER, and EDITOR role */
         get: operations["InternalUsersDeveloperController_totalUserCount"];
         put?: never;
         post?: never;
@@ -429,7 +431,7 @@ export interface paths {
         put?: never;
         /**
          * create new title to database
-         * @description added new title to the website       NOTE: Only for ADMIN Role
+         * @description added new title to the website       NOTE: for ADMIN, DEVELOPER, and EDITOR role
          */
         post: operations["InternalTitlesController_createNewTitle"];
         delete?: never;
@@ -449,7 +451,7 @@ export interface paths {
         put?: never;
         /**
          * giver user a title
-         * @description ADMIN only
+         * @description ADMIN, and DEVELOPER role
          */
         post: operations["InternalTitlesController_giveUserTitle"];
         delete?: never;
@@ -470,7 +472,7 @@ export interface paths {
         post?: never;
         /**
          * revoke title from the user
-         * @description ADMIN Only
+         * @description ADMIN and DEVELOPER role
          */
         delete: operations["InternalTitlesController_revokeUserTitle"];
         options?: never;
@@ -493,7 +495,7 @@ export interface paths {
         head?: never;
         /**
          * update the title
-         * @description update the target title id details
+         * @description update the target title id details. for ADMIN, DEVELOPER, and EDITOR role
          */
         patch: operations["InternalTitlesController_updateTitle"];
         trace?: never;
@@ -510,7 +512,7 @@ export interface paths {
         post?: never;
         /**
          * delete a title
-         * @description delele a sepecific title by title id. ADMIN ONLY
+         * @description delele a sepecific title by title id. ADMIN, and DEVELOPER role
          */
         delete: operations["InternalTitlesController_deleteTitle"];
         options?: never;
@@ -983,6 +985,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** for ADMIN, DEVELOPER, and EDITOR role */
         get: operations["InternalGameMatchesDeveloperController_allMatches"];
         put?: never;
         post?: never;
@@ -1119,6 +1122,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** for ADMIN, DEVELOPER, and EDITOR role */
         get: operations["InternalAchievementsDeveloperController_allAchievements"];
         put?: never;
         post?: never;
@@ -1137,6 +1141,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** for ADMIN, DEVELOPER, and EDITOR role */
         post: operations["InternalAchievementsDeveloperController_createAchievement"];
         delete?: never;
         options?: never;
@@ -1157,6 +1162,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
+        /** for ADMIN, DEVELOPER, and EDITOR role */
         patch: operations["InternalAchievementsDeveloperController_updateAchievements"];
         trace?: never;
     };
@@ -1169,6 +1175,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** for ADMIN and DEVELOPER role */
         post: operations["InternalAchievementsDeveloperController_giveUserAchievement"];
         delete?: never;
         options?: never;
@@ -1186,6 +1193,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
+        /** For ADMIN and DEVELOPER role */
         delete: operations["InternalAchievementsDeveloperController_revokeUserAchievement"];
         options?: never;
         head?: never;
@@ -1202,6 +1210,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
+        /** for ADMIN and DEVELOPER role */
         delete: operations["InternalAchievementsDeveloperController_deleteAchievement"];
         options?: never;
         head?: never;
@@ -1279,6 +1288,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** for ADMIN, DEVELOPER, and EDITOR role */
         get: operations["InternalTrophiesDeveloperController_allTrophies"];
         put?: never;
         post?: never;
@@ -1297,6 +1307,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** for ADMIN, DEVELOPER and EDITOR role */
         post: operations["InternalTrophiesDeveloperController_createTrophy"];
         delete?: never;
         options?: never;
@@ -1313,7 +1324,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Upload user profile picture */
+        /**
+         * for ADMIN, DEVELOPER, and EDITOR role
+         * @description upload the trophy image, 10MB, support jpg, png and svg
+         */
         post: operations["InternalTrophiesDeveloperController_uploadTrophyPic"];
         delete?: never;
         options?: never;
@@ -1334,6 +1348,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
+        /** for ADMIN, DEVELOPER and EDITOR role */
         patch: operations["InternalTrophiesDeveloperController_updateTrophyData"];
         trace?: never;
     };
@@ -1346,6 +1361,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** for ADMIN and DEVELOPER role */
         post: operations["InternalTrophiesDeveloperController_giveUserTrophy"];
         delete?: never;
         options?: never;
@@ -1363,6 +1379,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
+        /** for ADMIN and DEVELOPER role */
         delete: operations["InternalTrophiesDeveloperController_revokeUserTrophy"];
         options?: never;
         head?: never;
@@ -1379,6 +1396,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
+        /** for ADMIN and DEVELOPER role */
         delete: operations["InternalTrophiesDeveloperController_deleteUserTrophy"];
         options?: never;
         head?: never;
@@ -2049,12 +2067,12 @@ export interface components {
         ChatRoomMemberDto: {
             /**
              * @description user uuid
-             * @example 01a237bb-9aa6-7453-8d3b-5a94a8c3e1b0
+             * @example 01a239c9-4410-72da-bf62-db89f4fa751b
              */
             userId: string;
             /**
              * @description chat room uuid
-             * @example 01a237bb-9aa9-71ac-a9a9-ea61b3f5f178
+             * @example 01a239c9-4412-75a6-aae8-e90ffe6b45f8
              */
             chatRoomId: string;
             /**
@@ -2517,18 +2535,18 @@ export interface components {
             condition: string | null;
             /**
              * @description title uuid linked to this achievement.
-             * @example 01a237bb-9ac5-77f3-8737-d851c1b4801e
+             * @example 01a239c9-4423-7157-8a45-0f7220721c71
              */
             titleId: string | null;
             /**
              * @description trophy uuid linked to this achievement
-             * @example 01a237bb-9ac5-77f3-8737-dd580f4a1913
+             * @example 01a239c9-4423-7157-8a45-10705b703e95
              */
             trophyId: string | null;
             /**
              * Format: date-time
              * @description the time this achivement was created
-             * @example 2026-12-02T17:09:31.461Z
+             * @example 2026-12-03T02:43:41.219Z
              */
             createdAt: string;
             /** @description the title details */
@@ -2539,18 +2557,18 @@ export interface components {
         GetUserAchievementDto: {
             /**
              * @description the uuid of user that have this achievement
-             * @example 01a237bb-9ac6-7778-b119-221cf1f26bf0
+             * @example 01a239c9-4423-7157-8a45-1a8e71245412
              */
             userId: string;
             /**
              * @description this uuid of the achievement this user got
-             * @example 01a237bb-9ac7-77d1-8f46-f19ef3cbc659
+             * @example 01a239c9-4423-7157-8a45-1e156df9601c
              */
             achievementId: string;
             /**
              * Format: date-time
              * @description the date when this user got the achievement
-             * @example 2026-12-02T17:09:31.463Z
+             * @example 2026-12-03T02:43:41.219Z
              */
             unlockedAt: string;
             /** @description the achievement data */
@@ -2567,7 +2585,7 @@ export interface components {
         GetAchievementDto: {
             /**
              * @description the uuid
-             * @example 01a237bb-9ac5-77f3-8737-d76582f7c7ec
+             * @example 01a239c9-4422-741d-a0ef-6d300926260e
              */
             id: string;
             /**
@@ -2587,18 +2605,18 @@ export interface components {
             condition: string | null;
             /**
              * @description title uuid linked to this achievement.
-             * @example 01a237bb-9ac5-77f3-8737-d851c1b4801e
+             * @example 01a239c9-4423-7157-8a45-0f7220721c71
              */
             titleId: string | null;
             /**
              * @description trophy uuid linked to this achievement
-             * @example 01a237bb-9ac5-77f3-8737-dd580f4a1913
+             * @example 01a239c9-4423-7157-8a45-10705b703e95
              */
             trophyId: string | null;
             /**
              * Format: date-time
              * @description the time this achivement was created
-             * @example 2026-12-02T17:09:31.461Z
+             * @example 2026-12-03T02:43:41.219Z
              */
             createdAt: string;
             /** @description the title details */
@@ -2624,25 +2642,25 @@ export interface components {
             condition?: string | null;
             /**
              * @description title uuid linked to this achievement.
-             * @example 01a237bb-9ac5-77f3-8737-d851c1b4801e
+             * @example 01a239c9-4423-7157-8a45-0f7220721c71
              */
             titleId?: string | null;
             /**
              * @description trophy uuid linked to this achievement
-             * @example 01a237bb-9ac5-77f3-8737-dd580f4a1913
+             * @example 01a239c9-4423-7157-8a45-10705b703e95
              */
             trophyId?: string | null;
             /**
              * Format: date-time
              * @description the time this achivement was created
-             * @example 2026-12-02T17:09:31.461Z
+             * @example 2026-12-03T02:43:41.219Z
              */
             createdAt?: string;
         };
         AchievementDto: {
             /**
              * @description the uuid
-             * @example 01a237bb-9ac5-77f3-8737-d76582f7c7ec
+             * @example 01a239c9-4422-741d-a0ef-6d300926260e
              */
             id: string;
             /**
@@ -2662,18 +2680,18 @@ export interface components {
             condition: string | null;
             /**
              * @description title uuid linked to this achievement.
-             * @example 01a237bb-9ac5-77f3-8737-d851c1b4801e
+             * @example 01a239c9-4423-7157-8a45-0f7220721c71
              */
             titleId: string | null;
             /**
              * @description trophy uuid linked to this achievement
-             * @example 01a237bb-9ac5-77f3-8737-dd580f4a1913
+             * @example 01a239c9-4423-7157-8a45-10705b703e95
              */
             trophyId: string | null;
             /**
              * Format: date-time
              * @description the time this achivement was created
-             * @example 2026-12-02T17:09:31.461Z
+             * @example 2026-12-03T02:43:41.219Z
              */
             createdAt: string;
         };
@@ -2695,43 +2713,43 @@ export interface components {
             condition: string | null;
             /**
              * @description title uuid linked to this achievement.
-             * @example 01a237bb-9ac5-77f3-8737-d851c1b4801e
+             * @example 01a239c9-4423-7157-8a45-0f7220721c71
              */
             titleId: string | null;
             /**
              * @description trophy uuid linked to this achievement
-             * @example 01a237bb-9ac5-77f3-8737-dd580f4a1913
+             * @example 01a239c9-4423-7157-8a45-10705b703e95
              */
             trophyId: string | null;
             /**
              * Format: date-time
              * @description the time this achivement was created
-             * @example 2026-12-02T17:09:31.461Z
+             * @example 2026-12-03T02:43:41.219Z
              */
             createdAt: string;
         };
         UserAchievementDto: {
             /**
              * @description the uuid of user that have this achievement
-             * @example 01a237bb-9ac6-7778-b119-221cf1f26bf0
+             * @example 01a239c9-4423-7157-8a45-1a8e71245412
              */
             userId: string;
             /**
              * @description this uuid of the achievement this user got
-             * @example 01a237bb-9ac7-77d1-8f46-f19ef3cbc659
+             * @example 01a239c9-4423-7157-8a45-1e156df9601c
              */
             achievementId: string;
             /**
              * Format: date-time
              * @description the date when this user got the achievement
-             * @example 2026-12-02T17:09:31.463Z
+             * @example 2026-12-03T02:43:41.219Z
              */
             unlockedAt: string;
         };
         TrophyDto: {
             /**
              * @description the id of the trophy
-             * @example 01a237bb-9ac5-77f3-8737-e1628c8b0750
+             * @example 01a239c9-4423-7157-8a45-144a9f518abf
              */
             id: string;
             /**
@@ -2753,7 +2771,7 @@ export interface components {
             /**
              * Format: date-time
              * @description the date this trophy unlocked to this user
-             * @example 2026-12-02T17:09:31.467Z
+             * @example 2026-12-03T02:43:41.222Z
              */
             unlockedAt: string;
             /** @description the trophy details */
@@ -2770,7 +2788,7 @@ export interface components {
         GetTrophyDto: {
             /**
              * @description the id of the trophy
-             * @example 01a237bb-9ac5-77f3-8737-e1628c8b0750
+             * @example 01a239c9-4423-7157-8a45-144a9f518abf
              */
             id: string;
             /**
@@ -2823,36 +2841,36 @@ export interface components {
         NewUserTrophyDto: {
             /**
              * @description the uuid of the user that got this trophy
-             * @example 01a237bb-9acb-71ea-ba75-b02997e5cd24
+             * @example 01a239c9-4426-7109-9c09-3102a04e841a
              */
             userId: string;
             /**
              * @description the uuid of the trophy
-             * @example 01a237bb-9acb-71ea-ba75-b7d60efc7510
+             * @example 01a239c9-4426-7109-9c09-344d0a57a9a9
              */
             trophyId: string;
             /**
              * Format: date-time
              * @description the date this trophy unlocked to this user
-             * @example 2026-12-02T17:09:31.467Z
+             * @example 2026-12-03T02:43:41.222Z
              */
             unlockedAt: string;
         };
         UserTrophyDto: {
             /**
              * @description the uuid of the user that got this trophy
-             * @example 01a237bb-9acb-71ea-ba75-b02997e5cd24
+             * @example 01a239c9-4426-7109-9c09-3102a04e841a
              */
             userId: string;
             /**
              * @description the uuid of the trophy
-             * @example 01a237bb-9acb-71ea-ba75-b7d60efc7510
+             * @example 01a239c9-4426-7109-9c09-344d0a57a9a9
              */
             trophyId: string;
             /**
              * Format: date-time
              * @description the date this trophy unlocked to this user
-             * @example 2026-12-02T17:09:31.467Z
+             * @example 2026-12-03T02:43:41.222Z
              */
             unlockedAt: string;
         };

@@ -6,6 +6,26 @@ import React, { useState, useEffect, useCallback } from "react";
 // OpenAPI TypeScript Definitions
 // ==========================================
 
+export type UserRole = "ADMIN" | "DEVELOPER" | "EDITOR" | "USER";
+
+export interface UserProfileBase {
+  displayName: string | null;
+  avatarUrl: string | null;
+  pronoun: "he/him" | "she/her" | "they/them" | "prefer not to say" | null;
+  signature: string | null;
+  activeTitleId: string | null;
+  cardTheme: "standard" | "Nasturzia";
+}
+
+export interface GetUserProfileDto {
+  tagId: string;
+  email: string;
+  role: UserRole;
+  createdAt: string;
+  titleName: string | null;
+  user_profile: UserProfileBase;
+}
+
 export interface UserRankIndexDto {
   rankIndex: number;
   totalUserCount: number;
@@ -17,6 +37,13 @@ export interface GetUserTotalCountDto {
 
 export type GameType = "CASUAL" | "RANKED" | "TOURNAMENT";
 export type GameFormat = "BEGINNER" | "PRO" | "TURBO" | "CUSTOM";
+
+export interface TournamentMatchHistoryDto {
+  roundNumber: number;
+  isFinalRound: boolean;
+  status: "PENDING" | "QUALIFIED" | "DISQUALIFIED" | "FINAL";
+  playerPlace: number | null;
+}
 
 export interface GameMatchNoIdDto {
   gameType: GameType;
@@ -38,6 +65,7 @@ export interface GetGameMatchDto {
   winCount: number;
   rankEarned: number;
   expEarned: number;
+  tournament?: TournamentMatchHistoryDto;
   gameMatch: GameMatchNoIdDto;
 }
 
@@ -92,7 +120,7 @@ export interface UserGameStatisticRecord {
     displayName?: string | null;
     avatarUrl?: string | null;
   } | null;
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 type LookupMode = "userId" | "email" | "tagId";
@@ -100,18 +128,43 @@ type LookupMode = "userId" | "email" | "tagId";
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+const SYSADMIN_ALLOWED_ROLES: UserRole[] = ["ADMIN", "DEVELOPER", "EDITOR"];
+
+const ROLE_RATE_LIMITS: Record<
+  UserRole,
+  { statsListPerMin: number; statsFindPerMin: number }
+> = {
+  ADMIN: { statsListPerMin: 50, statsFindPerMin: 200 },
+  DEVELOPER: { statsListPerMin: 30, statsFindPerMin: 100 },
+  EDITOR: { statsListPerMin: 15, statsFindPerMin: 50 },
+  USER: { statsListPerMin: 8, statsFindPerMin: 20 },
+};
+
 // ==========================================
 // Main Component
 // ==========================================
 
 export default function SysAdminGameStatisticManagementPage() {
+  // Auth & Role State (GET /api/user/profile)
+  const [currentUser, setCurrentUser] = useState<GetUserProfileDto | null>(
+    null
+  );
+  const [currentRole, setCurrentRole] = useState<UserRole | null>(null);
+  const [authChecking, setAuthChecking] = useState<boolean>(true);
+  const [authError, setAuthError] = useState<string | null>(null);
+
   // Data & Pagination State (GET /api/game/statistics)
   const [statsList, setStatsList] = useState<UserGameStatisticRecord[]>([]);
   const [totalCount, setTotalCount] = useState<number>(0);
   const [limit, setLimit] = useState<number>(20);
   const [offset, setOffset] = useState<number>(0);
   const [orderByRank, setOrderByRank] = useState<boolean>(true);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState<boolean>(false);
+
+  // Broken Avatar Image Tracker (prevents console image warnings)
+  const [failedAvatars, setFailedAvatars] = useState<Record<string, boolean>>(
+    {}
+  );
 
   // Find User Stats State (GET /api/game/statistics/find)
   // Exactly ONE query parameter (userId, email, or tagId) must be provided
@@ -143,17 +196,100 @@ export default function SysAdminGameStatisticManagementPage() {
     message: string;
   } | null>(null);
 
-  const showToast = (type: "success" | "error", message: string) => {
+  const showToast = useCallback((type: "success" | "error", message: string) => {
     setToast({ type, message });
-    setTimeout(() => setToast(null), 4000);
-  };
+  }, []);
 
-  const getHeaders = useCallback(() => {
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 4000);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  const getHeaders = useCallback((): Record<string, string> => {
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
     };
+    if (typeof window !== "undefined") {
+      const token =
+        window.localStorage.getItem("accessToken") ||
+        window.localStorage.getItem("token");
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`;
+      }
+    }
     return headers;
   }, []);
+
+  // ==========================================
+  // Role Permission Helpers
+  // ==========================================
+
+  // EDITOR, DEVELOPER, ADMIN can access the SysAdmin page and /user/dev/totalCount
+  const canAccessSysAdmin =
+    currentRole !== null && SYSADMIN_ALLOWED_ROLES.includes(currentRole);
+
+  // DEVELOPER and ADMIN have elevated inspection capabilities (UUID & raw JSON inspection)
+  const isDevOrAdmin =
+    currentRole === "ADMIN" || currentRole === "DEVELOPER";
+
+  // ADMIN has full unrestricted access
+  const isAdmin = currentRole === "ADMIN";
+
+  // ==========================================
+  // Pre-Flight Profile & Role Verification
+  // ==========================================
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const verifyRole = async () => {
+      setAuthChecking(true);
+      setAuthError(null);
+
+      try {
+        const res = await fetch("/api/user/profile", {
+          method: "GET",
+          headers: getHeaders(),
+        });
+
+        if (!res.ok) {
+          if (isMounted) {
+            setAuthError(
+              res.status === 401
+                ? "Authentication required. Please log in to access SysAdmin Game Statistics."
+                : `Unable to verify user session (HTTP ${res.status}).`
+            );
+          }
+          return;
+        }
+
+        const profileData: GetUserProfileDto = await res.json();
+        if (isMounted) {
+          setCurrentUser(profileData);
+          setCurrentRole(profileData.role ?? "USER");
+
+          // If EDITOR role, ensure lookupMode isn't stuck on UUID if hidden
+          if (profileData.role === "EDITOR") {
+            setLookupMode("tagId");
+          }
+        }
+      } catch {
+        if (isMounted) {
+          setAuthError("Unable to reach profile verification service.");
+        }
+      } finally {
+        if (isMounted) {
+          setAuthChecking(false);
+        }
+      }
+    };
+
+    verifyRole();
+    return () => {
+      isMounted = false;
+    };
+  }, [getHeaders]);
 
   // ==========================================
   // Data Normalization Helpers
@@ -190,7 +326,8 @@ export default function SysAdminGameStatisticManagementPage() {
   };
 
   const extractRankValue = (item: UserGameStatisticRecord): number | null => {
-    const val = item.rank ?? item.rankScore ?? item.elo ?? item.mmr ?? item.points;
+    const val =
+      item.rank ?? item.rankScore ?? item.elo ?? item.mmr ?? item.points;
     return typeof val === "number" ? val : null;
   };
 
@@ -210,16 +347,22 @@ export default function SysAdminGameStatisticManagementPage() {
   };
 
   const extractExpValue = (item: UserGameStatisticRecord): number | null => {
-    const val = item.exp ?? item.totalExp ?? item.experience;
-    return typeof val === "number" ? val : null;
+    const rawExp =
+      item.exp ??
+      item.totalExp ??
+      (typeof item.experience === "number" ? item.experience : undefined);
+    return typeof rawExp === "number" ? rawExp : null;
   };
 
   // ==========================================
   // API Handlers
   // ==========================================
 
-  // 1. Fetch All User Statistics (GET /api/game/statistics) & Total User Count
+  // 1. Fetch All User Statistics (GET /api/game/statistics) & Total User Count (/api/user/dev/totalCount)
   const fetchStatsAndCount = useCallback(async () => {
+    // Guard: Do not call SysAdmin APIs until role is verified as ADMIN, DEVELOPER, or EDITOR
+    if (!canAccessSysAdmin) return;
+
     setLoading(true);
     try {
       const safeLimit = Math.min(1000, Math.max(0, limit));
@@ -231,32 +374,49 @@ export default function SysAdminGameStatisticManagementPage() {
         orderByRank: String(orderByRank),
       });
 
+      // /api/user/dev/totalCount is strictly for ADMIN, DEVELOPER, and EDITOR
       const [statsRes, countRes] = await Promise.all([
         fetch(`/api/game/statistics?${queryParams.toString()}`, {
           method: "GET",
           headers: getHeaders(),
         }),
-        fetch(`/api/user/dev/totalCount`, {
+        fetch("/api/user/dev/totalCount", {
           method: "GET",
           headers: getHeaders(),
         }),
       ]);
 
       if (statsRes.status === 400) {
-        throw new Error(
+        showToast(
+          "error",
           "Bad Request (400): Invalid limit (0-1000), offset (>= 0), or orderByRank boolean."
         );
+        return;
       }
+
       if (statsRes.status === 401) {
-        throw new Error("Unauthorized (401): Missing or invalid JWT token.");
+        showToast("error", "Unauthorized (401): Missing or invalid JWT token.");
+        return;
       }
+
+      if (statsRes.status === 429) {
+        showToast(
+          "error",
+          `Rate limit exceeded for ${currentRole} role. Please wait before refreshing.`
+        );
+        return;
+      }
+
       if (!statsRes.ok) {
-        throw new Error(
+        showToast(
+          "error",
           `Failed to fetch game statistics (HTTP ${statsRes.status})`
         );
+        return;
       }
 
       const rawData = await statsRes.json();
+
       const normalizedList: UserGameStatisticRecord[] = Array.isArray(rawData)
         ? rawData
         : Array.isArray(rawData?.data)
@@ -275,53 +435,69 @@ export default function SysAdminGameStatisticManagementPage() {
       } else if (typeof rawData?.totalCount === "number") {
         setTotalCount(rawData.totalCount);
       }
-    } catch (err: any) {
-      showToast(
-        "error",
-        err.message || "Error connecting to game statistics service."
-      );
+    } catch {
+      showToast("error", "Error connecting to game statistics service.");
     } finally {
       setLoading(false);
     }
-  }, [limit, offset, orderByRank, getHeaders]);
+  }, [canAccessSysAdmin, limit, offset, orderByRank, getHeaders, currentRole, showToast]);
 
   useEffect(() => {
-    fetchStatsAndCount();
-  }, [fetchStatsAndCount]);
+    if (!authChecking && canAccessSysAdmin) {
+      fetchStatsAndCount();
+    }
+  }, [authChecking, canAccessSysAdmin, fetchStatsAndCount]);
 
   // Helper: Fetch Rank Index & Recent Matches for Drawer Inspection
   const loadAdditionalInspectionData = async (targetUserId: string) => {
-    if (!targetUserId) return;
+    if (!targetUserId || !UUID_REGEX.test(targetUserId) || !canAccessSysAdmin) {
+      return;
+    }
+
     setDrawerLoading(true);
     setInspectedRankIndex(null);
     setInspectedMatches([]);
 
     try {
       const params = new URLSearchParams({ userId: targetUserId });
-      const [rankRes, matchesRes] = await Promise.all([
+
+      // Only DEVELOPER and ADMIN automatically fetch full match history on drawer open
+      const requests: Promise<Response>[] = [
         fetch(`/api/game/statistics/findRankIndex?${params.toString()}`, {
           method: "GET",
           headers: getHeaders(),
         }),
-        fetch(`/api/game/matches?userId=${encodeURIComponent(targetUserId)}&limit=5&offset=0`, {
-          method: "GET",
-          headers: getHeaders(),
-        }),
-      ]);
+      ];
 
-      if (rankRes.ok) {
+      if (isDevOrAdmin) {
+        requests.push(
+          fetch(
+            `/api/game/matches?userId=${encodeURIComponent(
+              targetUserId
+            )}&limit=5&offset=0`,
+            {
+              method: "GET",
+              headers: getHeaders(),
+            }
+          )
+        );
+      }
+
+      const [rankRes, matchesRes] = await Promise.all(requests);
+
+      if (rankRes && rankRes.ok) {
         const rankData: UserRankIndexDto = await rankRes.json();
         setInspectedRankIndex(rankData);
       }
 
-      if (matchesRes.ok) {
+      if (matchesRes && matchesRes.ok) {
         const matchesData: GetGameMatchDto[] = await matchesRes.json();
         if (Array.isArray(matchesData)) {
           setInspectedMatches(matchesData);
         }
       }
     } catch {
-      // Silent fallback for auxiliary drawer info
+      // Silent fallback so no console errors or warnings appear
     } finally {
       setDrawerLoading(false);
     }
@@ -334,6 +510,8 @@ export default function SysAdminGameStatisticManagementPage() {
     overrideValue?: string
   ) => {
     if (e) e.preventDefault();
+    if (!canAccessSysAdmin) return;
+
     const mode = overrideMode || lookupMode;
     const query = (overrideValue ?? lookupQuery).trim();
 
@@ -355,6 +533,7 @@ export default function SysAdminGameStatisticManagementPage() {
     try {
       // Strictly send ONLY 1 query parameter (userId, email, OR tagId)
       const param = new URLSearchParams({ [mode]: query });
+
       const res = await fetch(
         `/api/game/statistics/find?${param.toString()}`,
         {
@@ -364,18 +543,34 @@ export default function SysAdminGameStatisticManagementPage() {
       );
 
       if (res.status === 400) {
-        throw new Error(
+        showToast(
+          "error",
           "Bad Request (400): Must provide 1 query param only, or invalid UUID format for userId."
         );
+        return;
       }
+
       if (res.status === 401) {
-        throw new Error("Unauthorized (401): Missing or invalid JWT token.");
+        showToast("error", "Unauthorized (401): Missing or invalid JWT token.");
+        return;
       }
+
       if (res.status === 404) {
-        throw new Error("Not Found (404): No statistics found for this user.");
+        showToast("error", "Not Found (404): No statistics found for this user.");
+        return;
       }
+
+      if (res.status === 429) {
+        showToast(
+          "error",
+          `Rate limit reached for ${currentRole} role. Please wait a moment.`
+        );
+        return;
+      }
+
       if (!res.ok) {
-        throw new Error(`Statistics lookup failed (HTTP ${res.status})`);
+        showToast("error", `Statistics lookup failed (HTTP ${res.status})`);
+        return;
       }
 
       const statData: UserGameStatisticRecord = await res.json();
@@ -383,26 +578,41 @@ export default function SysAdminGameStatisticManagementPage() {
 
       const resolvedUserId =
         extractUserId(statData) || (mode === "userId" ? query : "");
-      if (resolvedUserId) {
+      if (resolvedUserId && UUID_REGEX.test(resolvedUserId)) {
         await loadAdditionalInspectionData(resolvedUserId);
       }
-    } catch (err: any) {
-      showToast("error", err.message || "Failed to find user statistics.");
+    } catch {
+      showToast("error", "Failed to find user statistics.");
     } finally {
       setLookupLoading(false);
     }
   };
 
   // 3. Find User Rank Index (GET /api/game/statistics/findRankIndex?userId=...)
-  const handleFindRankIndex = async (e?: React.FormEvent, customUserId?: string) => {
+  const handleFindRankIndex = async (
+    e?: React.FormEvent,
+    customUserId?: string
+  ) => {
     if (e) e.preventDefault();
+    if (!canAccessSysAdmin) return;
+
     const targetId = (customUserId ?? rankLookupUserId).trim();
+
+    // Guard against malformed UUID before calling API
+    if (targetId && !UUID_REGEX.test(targetId)) {
+      showToast(
+        "error",
+        "Invalid UUID format for userId (expected standard 36-char UUID)."
+      );
+      return;
+    }
 
     setRankLookupLoading(true);
     try {
       const queryString = targetId
         ? `?${new URLSearchParams({ userId: targetId }).toString()}`
         : "";
+
       const res = await fetch(
         `/api/game/statistics/findRankIndex${queryString}`,
         {
@@ -412,20 +622,27 @@ export default function SysAdminGameStatisticManagementPage() {
       );
 
       if (res.status === 401) {
-        throw new Error("Unauthorized (401): Missing or invalid JWT token.");
+        showToast("error", "Unauthorized (401): Missing or invalid JWT token.");
+        return;
       }
+
       if (!res.ok) {
-        throw new Error(`Rank index lookup failed (HTTP ${res.status})`);
+        showToast("error", `Rank index lookup failed (HTTP ${res.status})`);
+        return;
       }
 
       const data: UserRankIndexDto = await res.json();
       setRankLookupResult({
-        userId: targetId || "Current Authenticated User",
+        userId:
+          targetId ||
+          currentUser?.user_profile?.displayName ||
+          currentUser?.tagId ||
+          "Current Authenticated User",
         data,
       });
       showToast("success", `Rank index retrieved (#${data.rankIndex}).`);
-    } catch (err: any) {
-      showToast("error", err.message || "Failed to fetch user rank index.");
+    } catch {
+      showToast("error", "Failed to fetch user rank index.");
     } finally {
       setRankLookupLoading(false);
     }
@@ -439,13 +656,13 @@ export default function SysAdminGameStatisticManagementPage() {
     const email = extractEmail(row);
 
     // Fetch freshest single record if identifier is available
-    if (uid && UUID_REGEX.test(uid)) {
+    if (uid && UUID_REGEX.test(uid) && isDevOrAdmin) {
       await handleFindUserStats(undefined, "userId", uid);
     } else if (tag) {
       await handleFindUserStats(undefined, "tagId", tag);
     } else if (email) {
       await handleFindUserStats(undefined, "email", email);
-    } else if (uid) {
+    } else if (uid && UUID_REGEX.test(uid)) {
       await loadAdditionalInspectionData(uid);
     }
   };
@@ -475,8 +692,28 @@ export default function SysAdminGameStatisticManagementPage() {
     return "bg-slate-800/80 text-slate-400 border-slate-700";
   };
 
+  const getRoleBadgeStyle = (role: UserRole | null) => {
+    switch (role) {
+      case "ADMIN":
+        return "bg-rose-500/15 text-rose-300 border-rose-500/30";
+      case "DEVELOPER":
+        return "bg-indigo-500/15 text-indigo-300 border-indigo-500/30";
+      case "EDITOR":
+        return "bg-emerald-500/15 text-emerald-300 border-emerald-500/30";
+      default:
+        return "bg-slate-800 text-slate-400 border-slate-700";
+    }
+  };
+
   const currentPage = Math.floor(offset / Math.max(1, limit)) + 1;
   const totalPages = Math.max(1, Math.ceil(totalCount / Math.max(1, limit)));
+
+  // Role-adjusted pagination options to respect OpenAPI per-role rate limits & payload constraints
+  const allowedLimits = isAdmin
+    ? [10, 20, 50, 100, 250]
+    : currentRole === "DEVELOPER"
+    ? [10, 20, 50, 100]
+    : [10, 20, 50];
 
   // Extra primitive properties for dynamic columns
   const getExtraScalarEntries = (record: UserGameStatisticRecord) => {
@@ -499,6 +736,57 @@ export default function SysAdminGameStatisticManagementPage() {
     );
   };
 
+  // ==========================================
+  // Pre-Flight Auth & Role Gate Screens
+  // ==========================================
+
+  if (authChecking) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-6">
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 max-w-md w-full text-center space-y-3">
+          <div className="w-8 h-8 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin mx-auto" />
+          <h2 className="text-base font-semibold text-white">
+            Verifying SysAdmin Permissions...
+          </h2>
+          <p className="text-xs text-slate-400">
+            Checking role credentials via <code className="text-indigo-400">/api/user/profile</code>
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (authError || !canAccessSysAdmin) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-6">
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 max-w-md w-full text-center space-y-4">
+          <div className="w-12 h-12 rounded-full bg-rose-500/10 border border-rose-500/30 text-rose-400 flex items-center justify-center mx-auto text-lg font-bold">
+            !
+          </div>
+          <h2 className="text-lg font-bold text-white">Access Restricted</h2>
+          <p className="text-xs text-slate-400 leading-relaxed">
+            {authError ||
+              "Your account role does not have permission to view the SysAdmin Game Statistic Management console. Required role: EDITOR, DEVELOPER, or ADMIN."}
+          </p>
+          {currentRole && (
+            <div className="pt-2">
+              <span className="text-xs text-slate-500">Detected Role: </span>
+              <span
+                className={`text-xs font-semibold px-2.5 py-0.5 rounded-md border ${getRoleBadgeStyle(
+                  currentRole
+                )}`}
+              >
+                {currentRole}
+              </span>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  const rateLimitInfo = ROLE_RATE_LIMITS[currentRole || "EDITOR"];
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 font-sans">
       {/* Toast Notification */}
@@ -511,6 +799,7 @@ export default function SysAdminGameStatisticManagementPage() {
           />
           <p className="text-sm font-medium text-slate-200">{toast.message}</p>
           <button
+            type="button"
             onClick={() => setToast(null)}
             className="text-slate-400 hover:text-slate-200 text-xs ml-2"
           >
@@ -523,11 +812,23 @@ export default function SysAdminGameStatisticManagementPage() {
       <header className="border-b border-slate-800 bg-slate-900/60 backdrop-blur sticky top-0 z-30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-xl font-bold tracking-tight text-white">
-              SysAdmin Game Statistic Management
-            </h1>
-            <p className="text-xs text-slate-400">
-              Monitor global player rankings, match performance metrics, and rank percentiles
+            <div className="flex items-center gap-2.5">
+              <h1 className="text-xl font-bold tracking-tight text-white">
+                SysAdmin Game Statistic Management
+              </h1>
+              <span
+                className={`text-[11px] font-bold px-2.5 py-0.5 rounded-md border ${getRoleBadgeStyle(
+                  currentRole
+                )}`}
+              >
+                {currentRole}
+              </span>
+            </div>
+            <p className="text-xs text-slate-400 mt-0.5">
+              Monitor global player rankings, match performance metrics, and rank percentiles • Rate Quota:{" "}
+              <span className="text-slate-300 font-medium">
+                {rateLimitInfo.statsListPerMin}/min list, {rateLimitInfo.statsFindPerMin}/min lookup
+              </span>
             </p>
           </div>
 
@@ -552,7 +853,8 @@ export default function SysAdminGameStatisticManagementPage() {
             <button
               type="button"
               onClick={fetchStatsAndCount}
-              className="px-4 py-2 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/20 transition flex items-center gap-2"
+              disabled={loading}
+              className="px-4 py-2 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/20 transition flex items-center gap-2 disabled:opacity-50"
             >
               <span>↻</span> Refresh Stats
             </button>
@@ -602,7 +904,7 @@ export default function SysAdminGameStatisticManagementPage() {
                 Find User Statistics (GET /api/game/statistics/find)
               </span>
               <span className="text-[11px] text-slate-500">
-                1 param only (userId | email | tagId)
+                1 param only ({isDevOrAdmin ? "userId | email | tagId" : "email | tagId"})
               </span>
             </div>
             <form
@@ -616,7 +918,9 @@ export default function SysAdminGameStatisticManagementPage() {
               >
                 <option value="tagId">By Tag ID (?tagId=)</option>
                 <option value="email">By Email (?email=)</option>
-                <option value="userId">By User UUID (?userId=)</option>
+                {isDevOrAdmin && (
+                  <option value="userId">By User UUID (?userId=)</option>
+                )}
               </select>
               <input
                 type="text"
@@ -655,27 +959,45 @@ export default function SysAdminGameStatisticManagementPage() {
                 </code>
               </div>
               <p className="text-xs text-slate-400">
-                Provide a <code className="text-slate-300">userId</code> (or leave blank for the authenticated admin) to retrieve <code className="text-slate-300">rankIndex</code> and <code className="text-slate-300">totalUserCount</code>.
+                {isDevOrAdmin ? (
+                  <>
+                    Provide a <code className="text-slate-300">userId</code> (or leave blank for your own account) to retrieve{" "}
+                    <code className="text-slate-300">rankIndex</code> and{" "}
+                    <code className="text-slate-300">totalUserCount</code>.
+                  </>
+                ) : (
+                  <>
+                    Retrieve your own account&apos;s global{" "}
+                    <code className="text-slate-300">rankIndex</code> and{" "}
+                    <code className="text-slate-300">totalUserCount</code>.
+                  </>
+                )}
               </p>
             </div>
 
             <form
               onSubmit={handleFindRankIndex}
-              className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-1 max-w-xl"
+              className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-1 max-w-xl justify-end"
             >
-              <input
-                type="text"
-                value={rankLookupUserId}
-                onChange={(e) => setRankLookupUserId(e.target.value)}
-                placeholder="Optional userId (e.g. 01a105d0-bf8f-758a-a1ab-cf9098fded20)"
-                className="flex-1 px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
-              />
+              {isDevOrAdmin && (
+                <input
+                  type="text"
+                  value={rankLookupUserId}
+                  onChange={(e) => setRankLookupUserId(e.target.value)}
+                  placeholder="Optional userId (e.g. 01a105d0-bf8f-758a-a1ab-cf9098fded20)"
+                  className="flex-1 px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                />
+              )}
               <button
                 type="submit"
                 disabled={rankLookupLoading}
                 className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-100 text-sm font-medium rounded-xl border border-slate-700 transition disabled:opacity-50 whitespace-nowrap"
               >
-                {rankLookupLoading ? "Checking..." : "Check Rank Index"}
+                {rankLookupLoading
+                  ? "Checking..."
+                  : isDevOrAdmin
+                  ? "Check Rank Index"
+                  : "Check My Rank Index"}
               </button>
             </form>
           </div>
@@ -711,6 +1033,7 @@ export default function SysAdminGameStatisticManagementPage() {
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => setRankLookupResult(null)}
                 className="text-xs text-slate-400 hover:text-slate-200"
               >
@@ -736,7 +1059,7 @@ export default function SysAdminGameStatisticManagementPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
-              <label className="text-xs text-slate-400">Limit (0-1000):</label>
+              <label className="text-xs text-slate-400">Limit:</label>
               <select
                 value={limit}
                 onChange={(e) => {
@@ -745,16 +1068,17 @@ export default function SysAdminGameStatisticManagementPage() {
                 }}
                 className="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1 text-xs text-slate-200"
               >
-                <option value={10}>10</option>
-                <option value={20}>20</option>
-                <option value={50}>50</option>
-                <option value={100}>100</option>
-                <option value={250}>250</option>
+                {allowedLimits.map((val) => (
+                  <option key={val} value={val}>
+                    {val}
+                  </option>
+                ))}
               </select>
-
               <button
+                type="button"
                 onClick={fetchStatsAndCount}
-                className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs border border-slate-700"
+                disabled={loading}
+                className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs border border-slate-700 disabled:opacity-50"
               >
                 ↻ Refresh
               </button>
@@ -800,10 +1124,11 @@ export default function SysAdminGameStatisticManagementPage() {
                     const wins = extractWinCount(item);
                     const expVal = extractExpValue(item);
                     const extraEntries = getExtraScalarEntries(item).slice(0, 3);
+                    const rowKey = uid || tagId || String(idx);
 
                     return (
                       <tr
-                        key={uid || tagId || idx}
+                        key={rowKey}
                         className="hover:bg-slate-800/30 transition"
                       >
                         {/* Position */}
@@ -821,11 +1146,17 @@ export default function SysAdminGameStatisticManagementPage() {
                         <td className="py-4 px-4">
                           <div className="flex items-center gap-3">
                             <div className="w-9 h-9 rounded-full bg-slate-800 border border-slate-700 overflow-hidden flex-shrink-0 flex items-center justify-center text-xs font-bold text-indigo-400">
-                              {avatarUrl ? (
+                              {avatarUrl && !failedAvatars[rowKey] ? (
                                 <img
                                   src={avatarUrl}
                                   alt={displayName || tagId || "User"}
                                   className="w-full h-full object-cover"
+                                  onError={() =>
+                                    setFailedAvatars((prev) => ({
+                                      ...prev,
+                                      [rowKey]: true,
+                                    }))
+                                  }
                                 />
                               ) : (
                                 (displayName || email || tagId || "U")
@@ -846,7 +1177,7 @@ export default function SysAdminGameStatisticManagementPage() {
                                   </span>
                                 )}
                               </div>
-                              {uid && (
+                              {isDevOrAdmin && uid && (
                                 <div
                                   className="font-mono text-[11px] text-slate-500 truncate max-w-[200px]"
                                   title={uid}
@@ -925,12 +1256,15 @@ export default function SysAdminGameStatisticManagementPage() {
                           </div>
                         </td>
 
-                        {/* Actions */}
+                        {/* Actions (Role-filtered) */}
                         <td className="py-4 px-6 text-right whitespace-nowrap">
                           <div className="flex items-center justify-end gap-2">
-                            {uid && (
+                            {isDevOrAdmin && uid && UUID_REGEX.test(uid) && (
                               <button
-                                onClick={() => handleFindRankIndex(undefined, uid)}
+                                type="button"
+                                onClick={() =>
+                                  handleFindRankIndex(undefined, uid)
+                                }
                                 className="px-2.5 py-1 rounded-lg text-xs font-medium bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/20 transition"
                                 title="Check Rank Index"
                               >
@@ -938,6 +1272,7 @@ export default function SysAdminGameStatisticManagementPage() {
                               </button>
                             )}
                             <button
+                              type="button"
                               onClick={() => handleInspectRow(item)}
                               className="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition"
                             >
@@ -962,8 +1297,10 @@ export default function SysAdminGameStatisticManagementPage() {
               of <span className="text-white font-medium">{totalCount}</span>{" "}
               total users
             </div>
+
             <div className="flex items-center gap-2">
               <button
+                type="button"
                 disabled={offset === 0}
                 onClick={() => setOffset(Math.max(0, offset - limit))}
                 className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 disabled:opacity-40 disabled:pointer-events-none"
@@ -974,6 +1311,7 @@ export default function SysAdminGameStatisticManagementPage() {
                 Page {currentPage} of {totalPages}
               </span>
               <button
+                type="button"
                 disabled={
                   statsList.length < limit &&
                   (totalCount > 0 ? offset + limit >= totalCount : true)
@@ -1006,6 +1344,7 @@ export default function SysAdminGameStatisticManagementPage() {
                   </p>
                 </div>
                 <button
+                  type="button"
                   onClick={() => {
                     setInspectedStat(null);
                     setInspectedRankIndex(null);
@@ -1031,7 +1370,7 @@ export default function SysAdminGameStatisticManagementPage() {
                         #{extractTagId(inspectedStat)}
                       </p>
                     )}
-                    {extractUserId(inspectedStat) && (
+                    {isDevOrAdmin && extractUserId(inspectedStat) && (
                       <p className="text-[11px] font-mono text-slate-500 mt-0.5">
                         UUID: {extractUserId(inspectedStat)}
                       </p>
@@ -1089,104 +1428,115 @@ export default function SysAdminGameStatisticManagementPage() {
               {/* Raw Key-Value Breakdown */}
               <div>
                 <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">
-                  All Statistic Fields
+                  Statistic Fields
                 </h4>
                 <div className="space-y-2 text-xs bg-slate-950/60 p-4 rounded-xl border border-slate-800">
-                  {Object.entries(inspectedStat).map(([key, value]) => {
-                    if (typeof value === "object" && value !== null) {
+                  {Object.entries(inspectedStat)
+                    .filter(([key]) =>
+                      isDevOrAdmin
+                        ? true
+                        : key !== "userId" && key !== "id" && key !== "user"
+                    )
+                    .map(([key, value]) => {
+                      if (typeof value === "object" && value !== null) {
+                        return (
+                          <div
+                            key={key}
+                            className="py-2 border-b border-slate-800/80 last:border-none"
+                          >
+                            <span className="text-slate-400 font-mono block mb-1">
+                              {key}
+                            </span>
+                            <pre className="text-[11px] text-slate-300 bg-slate-900 p-2 rounded overflow-x-auto">
+                              {JSON.stringify(value, null, 2)}
+                            </pre>
+                          </div>
+                        );
+                      }
+
                       return (
                         <div
                           key={key}
-                          className="py-2 border-b border-slate-800/80 last:border-none"
+                          className="flex justify-between py-1.5 border-b border-slate-800/80 last:border-none gap-4"
                         >
-                          <span className="text-slate-400 font-mono block mb-1">
-                            {key}
+                          <span className="text-slate-400 font-mono">{key}</span>
+                          <span className="text-slate-200 font-medium text-right break-all">
+                            {value === null || value === undefined
+                              ? "null"
+                              : String(value)}
                           </span>
-                          <pre className="text-[11px] text-slate-300 bg-slate-900 p-2 rounded overflow-x-auto">
-                            {JSON.stringify(value, null, 2)}
-                          </pre>
                         </div>
                       );
-                    }
-                    return (
-                      <div
-                        key={key}
-                        className="flex justify-between py-1.5 border-b border-slate-800/80 last:border-none gap-4"
-                      >
-                        <span className="text-slate-400 font-mono">{key}</span>
-                        <span className="text-slate-200 font-medium text-right break-all">
-                          {value === null || value === undefined
-                            ? "null"
-                            : String(value)}
-                        </span>
-                      </div>
-                    );
-                  })}
+                    })}
                 </div>
               </div>
 
-              {/* Recent Matches Preview (GET /api/game/matches) */}
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                    Recent Match History
-                  </h4>
-                  <span className="text-[11px] font-mono text-slate-500">
-                    GET /api/game/matches
-                  </span>
-                </div>
-
-                {drawerLoading ? (
-                  <p className="text-xs text-slate-500 py-4 text-center">
-                    Loading rank & recent matches...
-                  </p>
-                ) : inspectedMatches.length === 0 ? (
-                  <p className="text-xs text-slate-500 py-4 text-center bg-slate-950/40 rounded-xl border border-slate-800">
-                    No recent matches found for this user.
-                  </p>
-                ) : (
-                  <div className="space-y-2">
-                    {inspectedMatches.map((m) => (
-                      <div
-                        key={m.gameMatchId}
-                        className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between text-xs"
-                      >
-                        <div>
-                          <div className="font-semibold text-white flex items-center gap-2">
-                            <span>Place #{m.playerPlace}</span>
-                            <span className="text-[10px] px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-300 border border-indigo-500/20">
-                              {m.gameMatch?.gameType} • {m.gameMatch?.gameFormat}
-                            </span>
-                          </div>
-                          <div className="text-[11px] text-slate-400 mt-0.5">
-                            Hands: {m.winCount}/{m.playCount} won
-                          </div>
-                        </div>
-                        <div className="text-right">
-                          <div
-                            className={`font-bold ${
-                              m.rankEarned >= 0
-                                ? "text-emerald-400"
-                                : "text-rose-400"
-                            }`}
-                          >
-                            {m.rankEarned >= 0
-                              ? `+${m.rankEarned}`
-                              : m.rankEarned}{" "}
-                            Rank
-                          </div>
-                          <div className="text-[11px] text-amber-300">
-                            +{m.expEarned} EXP
-                          </div>
-                        </div>
-                      </div>
-                    ))}
+              {/* Recent Matches Preview (GET /api/game/matches) - DEVELOPER & ADMIN */}
+              {isDevOrAdmin && (
+                <div>
+                  <div className="flex items-center justify-between mb-3">
+                    <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                      Recent Match History
+                    </h4>
+                    <span className="text-[11px] font-mono text-slate-500">
+                      GET /api/game/matches
+                    </span>
                   </div>
-                )}
-              </div>
+
+                  {drawerLoading ? (
+                    <p className="text-xs text-slate-500 py-4 text-center">
+                      Loading rank & recent matches...
+                    </p>
+                  ) : inspectedMatches.length === 0 ? (
+                    <p className="text-xs text-slate-500 py-4 text-center bg-slate-950/40 rounded-xl border border-slate-800">
+                      No recent matches found for this user.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {inspectedMatches.map((m) => (
+                        <div
+                          key={m.gameMatchId}
+                          className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between text-xs"
+                        >
+                          <div>
+                            <div className="font-semibold text-white flex items-center gap-2">
+                              <span>Place #{m.playerPlace}</span>
+                              <span className="text-[10px] px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-300 border border-indigo-500/20">
+                                {m.gameMatch?.gameType} •{" "}
+                                {m.gameMatch?.gameFormat}
+                              </span>
+                            </div>
+                            <div className="text-[11px] text-slate-400 mt-0.5">
+                              Hands: {m.winCount}/{m.playCount} won
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <div
+                              className={`font-bold ${
+                                m.rankEarned >= 0
+                                  ? "text-emerald-400"
+                                  : "text-rose-400"
+                              }`}
+                            >
+                              {m.rankEarned >= 0
+                                ? `+${m.rankEarned}`
+                                : m.rankEarned}{" "}
+                              Rank
+                            </div>
+                            <div className="text-[11px] text-amber-300">
+                              +{m.expEarned} EXP
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             <button
+              type="button"
               onClick={() => {
                 setInspectedStat(null);
                 setInspectedRankIndex(null);

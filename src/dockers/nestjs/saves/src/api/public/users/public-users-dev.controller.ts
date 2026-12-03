@@ -40,7 +40,7 @@ export class PublicUsersDevController {
 
 
 	@ApiOperation({
-		summary: "for ADMIN role"
+		summary: "for ADMIN role only"
 	})
 	@Roles(Role.ADMIN)
 	@Delete('delete')

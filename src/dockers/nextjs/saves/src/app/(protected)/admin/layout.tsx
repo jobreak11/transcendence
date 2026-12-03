@@ -4,6 +4,79 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
+type UserRole = "ADMIN" | "DEVELOPER" | "EDITOR" | "USER";
+
+interface UserProfileResponse {
+  tagId: string;
+  email: string;
+  role: UserRole;
+  createdAt: string;
+  titleName: string | null;
+}
+
+interface NavItem {
+  name: string;
+  href: string;
+  exact: boolean;
+  badge: string;
+  allowedRoles: UserRole[];
+}
+
+const ALL_STAFF_ROLES: UserRole[] = ["ADMIN", "DEVELOPER", "EDITOR"];
+const ADMIN_ONLY_ROLE: UserRole[] = ["ADMIN"];
+
+const NAV_ITEMS: NavItem[] = [
+  {
+    name: "Overview",
+    href: "/admin",
+    exact: true,
+    badge: "Dashboard",
+    allowedRoles: ALL_STAFF_ROLES,
+  },
+  {
+    name: "User Management",
+    href: "/admin/user_management",
+    exact: false,
+    badge: "/user",
+    allowedRoles: ALL_STAFF_ROLES,
+  },
+  {
+    name: "Title Management",
+    href: "/admin/title_management",
+    exact: false,
+    badge: "/title",
+    allowedRoles: ALL_STAFF_ROLES,
+  },
+  {
+    name: "Achievements",
+    href: "/admin/achievement_management",
+    exact: false,
+    badge: "/achievement",
+    allowedRoles: ALL_STAFF_ROLES,
+  },
+  {
+    name: "Game Statistics",
+    href: "/admin/game_statistic_management",
+    exact: false,
+    badge: "/game-stats",
+    allowedRoles: ALL_STAFF_ROLES,
+  },
+  {
+    name: "Trophies",
+    href: "/admin/trophy_management",
+    exact: false,
+    badge: "/trophy",
+    allowedRoles: ALL_STAFF_ROLES,
+  },
+  {
+    name: "API Management",
+    href: "/admin/api_management",
+    exact: false,
+    badge: "/users-api",
+    allowedRoles: ADMIN_ONLY_ROLE,
+  },
+];
+
 export default function AdminLayout({
   children,
 }: {
@@ -15,78 +88,96 @@ export default function AdminLayout({
   const [adminStatus, setAdminStatus] = useState<
     "checking" | "verified" | "unauthorized"
   >("checking");
+  const [userRole, setUserRole] = useState<UserRole | null>(null);
 
-  // Verify admin access via GET /api/auth/admin/check
+  // Verify staff access via GET /api/auth/admin/check and fetch exact role via GET /api/user/profile
   useEffect(() => {
-    const checkAdmin = async () => {
+    let isMounted = true;
+
+    const checkAdminAndRole = async () => {
       try {
-        const res = await fetch("/api/auth/admin/check", {
+        const checkRes = await fetch("/api/auth/admin/check", {
           method: "GET",
+          credentials: "include",
+          cache: "no-store",
         });
-        if (res.ok || res.status === 204) {
-          setAdminStatus("verified");
+
+        if (!checkRes.ok && checkRes.status !== 204) {
+          if (isMounted) {
+            setAdminStatus("unauthorized");
+            setUserRole(null);
+          }
+          return;
+        }
+
+        const profileRes = await fetch("/api/user/profile", {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+        });
+
+        if (profileRes.ok) {
+          const profileData: UserProfileResponse = await profileRes.json();
+          if (isMounted) {
+            if (ALL_STAFF_ROLES.includes(profileData.role)) {
+              setUserRole(profileData.role);
+              setAdminStatus("verified");
+            } else {
+              setUserRole(profileData.role);
+              setAdminStatus("unauthorized");
+            }
+          }
         } else {
-          setAdminStatus("unauthorized");
+          if (isMounted) {
+            setAdminStatus("unauthorized");
+            setUserRole(null);
+          }
         }
       } catch {
-        setAdminStatus("unauthorized");
+        if (isMounted) {
+          setAdminStatus("unauthorized");
+          setUserRole(null);
+        }
       }
     };
-    checkAdmin();
+
+    checkAdminAndRole();
+
+    return () => {
+      isMounted = false;
+    };
   }, [pathname]);
 
   // Sign out via POST /api/auth/signout
   const handleSignOut = async () => {
     try {
-      await fetch("/api/auth/signout", { method: "POST" });
+      await fetch("/api/auth/signout", {
+        method: "POST",
+        credentials: "include",
+      });
+    } catch {
+      // Ignore signout errors to keep console clean
     } finally {
       router.push("/login");
     }
   };
 
-  const navItems = [
-    {
-      name: "Overview",
-      href: "/admin",
-      exact: true,
-      badge: "Dashboard",
-    },
-    {
-      name: "User Management",
-      href: "/admin/user_management",
-      exact: false,
-      badge: "/user",
-    },
-    {
-      name: "Title Management",
-      href: "/admin/title_management",
-      exact: false,
-      badge: "/title",
-    },
-    {
-      name: "Achievements",
-      href: "/admin/achievement_management",
-      exact: false,
-      badge: "/achievement",
-    },
-    {
-      name: "Game Statistics",
-      href: "/admin/game_statistic_management",
-      exact: false,
-      badge: "/game-stats",
-    },
-    {
-      name: "Trophies",
-      href: "/admin/trophy_management",
-      exact: false,
-      badge: "/trophy",
-    },
-  ];
+  // Filter navigation items based on the user's role
+  const visibleNavItems = NAV_ITEMS.filter((item) =>
+    userRole ? item.allowedRoles.includes(userRole) : false
+  );
 
   const isActive = (href: string, exact: boolean) => {
     if (exact) return pathname === href;
     return pathname?.startsWith(href);
   };
+
+  // Check if current route requires ADMIN role (e.g., /admin/api_management)
+  const isApiManagementRoute = pathname?.startsWith("/admin/api_management");
+  const isRoleForbiddenForRoute =
+    adminStatus === "verified" &&
+    isApiManagementRoute &&
+    userRole !== "ADMIN";
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
@@ -113,7 +204,7 @@ export default function AdminLayout({
             </Link>
 
             <div className="hidden lg:flex items-center gap-1.5 bg-slate-900/90 p-1 rounded-xl border border-slate-800 overflow-x-auto">
-              {navItems.map((item) => {
+              {visibleNavItems.map((item) => {
                 const active = isActive(item.href, item.exact);
                 return (
                   <Link
@@ -155,7 +246,7 @@ export default function AdminLayout({
               />
               <span className="text-slate-300 font-medium">
                 {adminStatus === "verified"
-                  ? "Admin Verified"
+                  ? `${userRole} Verified`
                   : adminStatus === "checking"
                   ? "Checking Auth..."
                   : "Unverified Session"}
@@ -181,7 +272,7 @@ export default function AdminLayout({
 
         {/* Mobile & Tablet Navigation Bar */}
         <div className="lg:hidden border-t border-slate-800/80 px-4 py-2 flex items-center gap-2 overflow-x-auto bg-slate-900/40">
-          {navItems.map((item) => {
+          {visibleNavItems.map((item) => {
             const active = isActive(item.href, item.exact);
             return (
               <Link
@@ -210,7 +301,33 @@ export default function AdminLayout({
       </nav>
 
       {/* Page Content */}
-      <div className="flex-1">{children}</div>
+      <div className="flex-1">
+        {isRoleForbiddenForRoute ? (
+          <div className="max-w-3xl mx-auto px-4 py-16 text-center">
+            <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-8 shadow-xl">
+              <div className="w-12 h-12 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-400 flex items-center justify-center mx-auto mb-4 text-xl font-bold">
+                🔒
+              </div>
+              <h2 className="text-lg font-bold text-white mb-2">
+                Admin Role Required
+              </h2>
+              <p className="text-sm text-slate-400 mb-6">
+                The <span className="font-mono text-slate-300">/users-api/admin</span> endpoints are restricted to{" "}
+                <span className="text-indigo-400 font-semibold">ADMIN</span> accounts. Your current role is{" "}
+                <span className="text-amber-400 font-semibold">{userRole}</span>.
+              </p>
+              <Link
+                href="/admin"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition"
+              >
+                ← Back to Overview
+              </Link>
+            </div>
+          </div>
+        ) : (
+          children
+        )}
+      </div>
     </div>
   );
 }

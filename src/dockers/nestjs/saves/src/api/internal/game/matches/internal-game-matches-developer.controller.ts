@@ -4,7 +4,7 @@ import { UserThrottlerGuard } from "../../../../modules/auth/guards/user-throttl
 import { IpThrottlerGuard } from "../../../../modules/auth/guards/ip-throttler/ip-throttler.guard.js";
 import { JwtAuthGuard } from "../../../../modules/auth/guards/jwt-auth/jwt-auth.guard.js";
 import { RolesGuard } from "../../../../modules/auth/guards/roles/roles.guard.js";
-import { ApiTags } from "@nestjs/swagger";
+import { ApiOperation, ApiTags } from "@nestjs/swagger";
 import { HttpAllExceptionsFilter } from "../../../filters/HttpAllExceptionsFilter.js";
 import { Roles } from "../../../../modules/auth/decorators/roles.decorators.js";
 import { Role } from "../../../../modules/auth/enums/role.enum.js";
@@ -14,7 +14,7 @@ import { QueryLimitOffsetDto, zodQueryInt, zodQueryLimitOffsetSchema } from "../
 
 @ApiTags("Game Matches")
 @Controller('game/matches/dev')
-@Roles(Role.ADMIN, Role.DEVELOPER)
+@Roles(Role.ADMIN, Role.DEVELOPER, Role.EDITOR)
 @UseGuards(IpThrottlerGuard, JwtAuthGuard, RolesGuard, UserThrottlerGuard)
 @UseFilters(HttpAllExceptionsFilter)
 export class InternalGameMatchesDeveloperController {
@@ -27,6 +27,9 @@ export class InternalGameMatchesDeveloperController {
 
 	}
 
+	@ApiOperation({
+		summary: "for ADMIN, DEVELOPER, and EDITOR role"
+	})
 	@Get()
 	async allMatches(
 		@Req() req: any,

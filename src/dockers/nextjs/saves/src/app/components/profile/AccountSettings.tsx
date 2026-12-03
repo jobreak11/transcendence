@@ -74,7 +74,7 @@ export default function AccountSettings({
   const [isUploading, setIsUploading] = useState(false);
   const isBusy = isSaving || isUploading;
 
-  const hasAdminRole = ["admin", "sysadmin", "system_admin"].includes(
+  const hasAdminRole = ["admin", "developer", "editor"].includes(
     profile.role?.toLowerCase() ?? "",
   );
   const [isAdmin, setIsAdmin] = useState<boolean>(hasAdminRole);

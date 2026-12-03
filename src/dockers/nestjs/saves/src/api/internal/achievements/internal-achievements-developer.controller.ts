@@ -6,7 +6,7 @@ import { UserThrottlerGuard } from "../../../modules/auth/guards/user-throttler/
 import { Roles } from "../../../modules/auth/decorators/roles.decorators.js";
 import { Role } from "../../../modules/auth/enums/role.enum.js";
 import { HttpAllExceptionsFilter } from "../../filters/HttpAllExceptionsFilter.js";
-import { ApiTags } from "@nestjs/swagger";
+import { ApiOperation, ApiTags } from "@nestjs/swagger";
 import { ZodValidationPipe } from "../../../pipes/ZodValidationPipe.js";
 import { AchievementCreateDto, achievementsCreateSchema } from "../../../modules/achievements/database/dtos/achievement-create.dto.js";
 import { InternalAchievementsService } from "./internal-achievements.service.js";
@@ -18,7 +18,6 @@ import { QueryLimitOffsetDto, zodQueryLimitOffsetSchema } from "../../../zod-sch
 @Controller('achievements/dev')
 @UseGuards(IpThrottlerGuard, JwtAuthGuard, RolesGuard, UserThrottlerGuard)
 @UseFilters(HttpAllExceptionsFilter)
-@Roles(Role.ADMIN, Role.DEVELOPER, Role.EDITOR)
 export class InternalAchievementsDeveloperController {
 
     private readonly logger = new Logger(InternalAchievementsDeveloperController.name);
@@ -29,6 +28,10 @@ export class InternalAchievementsDeveloperController {
 
     }
 
+    @ApiOperation({
+        summary: "for ADMIN, DEVELOPER, and EDITOR role"
+    })
+    @Roles(Role.ADMIN, Role.DEVELOPER, Role.EDITOR)
     @Get('all')
     allAchievements(
         @Req() req: any,
@@ -38,6 +41,10 @@ export class InternalAchievementsDeveloperController {
         return this.internalAchievementsService.getAllAchievements(query.limit, query.offset);
     }
 
+    @ApiOperation({
+        summary: "for ADMIN, DEVELOPER, and EDITOR role"
+    })
+    @Roles(Role.ADMIN, Role.DEVELOPER, Role.EDITOR)
     @Post('create')
     async createAchievement(
         @Req() req: any,
@@ -47,6 +54,10 @@ export class InternalAchievementsDeveloperController {
         return this.internalAchievementsService.createNewAchievement(body);
     }
 
+    @ApiOperation({
+        summary: "for ADMIN, DEVELOPER, and EDITOR role"
+    })
+    @Roles(Role.ADMIN, Role.DEVELOPER, Role.EDITOR)
     @Patch('update')
     updateAchievements(
         @Req() req: any,
@@ -58,6 +69,10 @@ export class InternalAchievementsDeveloperController {
     }
 
 
+    @ApiOperation({
+        summary: "for ADMIN and DEVELOPER role"
+    })
+    @Roles(Role.ADMIN, Role.DEVELOPER)
     @Post('give')
     giveUserAchievement(
         @Req() req: any,
@@ -68,6 +83,10 @@ export class InternalAchievementsDeveloperController {
         return this.internalAchievementsService.giveUserAchievement(userId, achievementId);
     }
 
+    @ApiOperation({
+        summary: "For ADMIN and DEVELOPER role"
+    })
+    @Roles(Role.ADMIN, Role.DEVELOPER)
     @Delete('revoke')
     revokeUserAchievement(
         @Req() req: any,
@@ -78,6 +97,10 @@ export class InternalAchievementsDeveloperController {
         return this.internalAchievementsService.revokeUserAchievement(userId, achievementId);
     }
 
+    @ApiOperation({
+        summary: "for ADMIN and DEVELOPER role"
+    })
+    @Roles(Role.ADMIN, Role.DEVELOPER)
     @Delete('delete')
     deleteAchievement(
         @Req() req: any,

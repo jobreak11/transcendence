@@ -38,6 +38,7 @@ export function setupSwagger(app: INestApplication): void {
         .addBearerAuth()
         .addServer('/api', 'Relative Base Path')
         .setVersion('1.0')
+        .addTag("Api Request Dev", "for ADMIN role only")
         .build();
     
     const internalDocument = SwaggerModule.createDocument(

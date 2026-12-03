@@ -64,10 +64,10 @@ const allowedPaths = new Set([
   '/users-api/revoke',
   '/users-api/remove',
   '/users-api/find',
-  '/users-api/dev/admin/all',
-  '/users-api/dev/admin/allApiCount',
-  '/users-api/dev/admin/delete',
-  '/users-api/dev/admin/find',
+  '/users-api/admin/all',
+  '/users-api/admin/allApiCount',
+  '/users-api/admin/delete',
+  '/users-api/admin/find',
 
   //auth api
   '/auth/check',

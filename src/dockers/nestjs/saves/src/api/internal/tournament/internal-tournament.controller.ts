@@ -20,6 +20,8 @@ import { ThrottlerGuard } from "@nestjs/throttler";
 import { InternalLobbyGuard } from "../lobby/internal-lobby.guard.js";
 import { ZodValidationPipe } from "../../../pipes/ZodValidationPipe.js";
 import { TournamentService } from "../../../modules/tournament/tournament.service.js";
+import { IpThrottlerGuard } from "../../../modules/auth/guards/ip-throttler/ip-throttler.guard.js";
+import { UserThrottlerGuard } from "../../../modules/auth/guards/user-throttler/user-throttler.guard.js";
 
 const createTournamentSchema = z.strictObject({
   name: z.string().trim().min(2).max(100),
@@ -32,7 +34,7 @@ const createTournamentSchema = z.strictObject({
 type AuthenticatedRequest = { user: { id: string } };
 
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, InternalLobbyGuard, ThrottlerGuard)
+@UseGuards(IpThrottlerGuard, JwtAuthGuard, InternalLobbyGuard, UserThrottlerGuard)
 @UseFilters(HttpAllExceptionsFilter)
 @Controller("tournament")
 export class InternalTournamentController {

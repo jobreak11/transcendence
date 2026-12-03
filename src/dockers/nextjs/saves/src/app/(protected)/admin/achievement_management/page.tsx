@@ -6,6 +6,26 @@ import React, { useState, useEffect, useCallback } from "react";
 // OpenAPI TypeScript Definitions
 // ==========================================
 
+export type UserRole = "ADMIN" | "DEVELOPER" | "EDITOR" | "USER";
+
+export interface UserProfileBase {
+  displayName: string | null;
+  avatarUrl: string | null;
+  pronoun: "he/him" | "she/her" | "they/them" | "prefer not to say" | null;
+  signature: string | null;
+  activeTitleId: string | null;
+  cardTheme: "standard" | "Nasturzia";
+}
+
+export interface GetUserProfileDto {
+  tagId: string;
+  email: string;
+  role: UserRole;
+  createdAt: string;
+  titleName: string | null;
+  user_profile: UserProfileBase;
+}
+
 export interface TitleNoIdDto {
   name: string;
   description: string | null;
@@ -96,6 +116,20 @@ export interface GetTotalUserAchievementCountDto {
 // ==========================================
 
 export default function SysAdminAchievementManagementPage() {
+  // Auth & Role State
+  const [currentUser, setCurrentUser] = useState<GetUserProfileDto | null>(null);
+  const [roleLoading, setRoleLoading] = useState<boolean>(true);
+  const [accessDenied, setAccessDenied] = useState<boolean>(false);
+
+  // Derived Role Permissions based on OpenAPI Spec
+  const userRole: UserRole | null = currentUser?.role ?? null;
+  // ADMIN, DEVELOPER, and EDITOR can view the page, create, and update achievements
+  const canViewAndEdit =
+    userRole === "ADMIN" || userRole === "DEVELOPER" || userRole === "EDITOR";
+  // Only ADMIN and DEVELOPER can give, revoke, or delete achievements
+  const canGiveRevokeOrDelete =
+    userRole === "ADMIN" || userRole === "DEVELOPER";
+
   // Data & Pagination State
   const [achievements, setAchievements] = useState<GetAchievementDto[]>([]);
   const [totalCount, setTotalCount] = useState<number>(0);
@@ -167,10 +201,10 @@ export default function SysAdminAchievementManagementPage() {
     message: string;
   } | null>(null);
 
-  const showToast = (type: "success" | "error", message: string) => {
+  const showToast = useCallback((type: "success" | "error", message: string) => {
     setToast({ type, message });
     setTimeout(() => setToast(null), 4000);
-  };
+  }, []);
 
   const getHeaders = useCallback(() => {
     const headers: Record<string, string> = {
@@ -180,11 +214,67 @@ export default function SysAdminAchievementManagementPage() {
   }, []);
 
   // ==========================================
+  // 0. Fetch User Profile First (Role Guard)
+  // ==========================================
+  useEffect(() => {
+    let isMounted = true;
+
+    const verifyRole = async () => {
+      setRoleLoading(true);
+      try {
+        const res = await fetch("/api/user/profile", {
+          method: "GET",
+          headers: getHeaders(),
+        });
+
+        if (!res.ok) {
+          if (isMounted) {
+            setAccessDenied(true);
+            setLoading(false);
+          }
+          return;
+        }
+
+        const profile: GetUserProfileDto = await res.json();
+        if (isMounted) {
+          setCurrentUser(profile);
+          const allowed =
+            profile.role === "ADMIN" ||
+            profile.role === "DEVELOPER" ||
+            profile.role === "EDITOR";
+          if (!allowed) {
+            setAccessDenied(true);
+            setLoading(false);
+          }
+        }
+      } catch {
+        if (isMounted) {
+          setAccessDenied(true);
+          setLoading(false);
+        }
+      } finally {
+        if (isMounted) {
+          setRoleLoading(false);
+        }
+      }
+    };
+
+    verifyRole();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [getHeaders]);
+
+  // ==========================================
   // API Handlers
   // ==========================================
 
   // 1. Fetch Achievements (GET /api/achievements/dev/all) & Total Count (GET /api/achievements/allTotalCount)
+  // Guarded by `canViewAndEdit` (ADMIN, DEVELOPER, EDITOR)
   const fetchAchievementsAndCount = useCallback(async () => {
+    if (!canViewAndEdit) return;
+
     setLoading(true);
     try {
       const [achRes, countRes] = await Promise.all([
@@ -199,7 +289,11 @@ export default function SysAdminAchievementManagementPage() {
       ]);
 
       if (!achRes.ok) {
-        throw new Error(`Failed to fetch achievements (HTTP ${achRes.status})`);
+        showToast(
+          "error",
+          `Failed to fetch achievements (HTTP ${achRes.status})`
+        );
+        return;
       }
 
       const achData: GetAchievementDto[] = await achRes.json();
@@ -209,15 +303,18 @@ export default function SysAdminAchievementManagementPage() {
         const countData: GetTotalAllAchievementCountDto = await countRes.json();
         setTotalCount(countData.totalCount);
       }
-    } catch (err: any) {
-      showToast("error", err.message || "Error connecting to backend service.");
+    } catch {
+      showToast("error", "Error connecting to backend service.");
     } finally {
       setLoading(false);
     }
-  }, [limit, offset, getHeaders]);
+  }, [canViewAndEdit, limit, offset, getHeaders, showToast]);
 
   // Fetch Auxiliary Titles & Trophies for easy linking
+  // Both /api/title/all and /api/trophies/dev/all are accessible to ADMIN, DEVELOPER, EDITOR
   const fetchTitlesAndTrophies = useCallback(async () => {
+    if (!canViewAndEdit) return;
+
     try {
       const [titlesRes, trophiesRes] = await Promise.all([
         fetch(`/api/title/all`, { method: "GET", headers: getHeaders() }),
@@ -231,22 +328,27 @@ export default function SysAdminAchievementManagementPage() {
         const titlesData: TitleDto[] = await titlesRes.json();
         setAvailableTitles(titlesData);
       }
+
       if (trophiesRes.ok) {
         const trophiesData: TrophyDto[] = await trophiesRes.json();
         setAvailableTrophies(trophiesData);
       }
     } catch {
-      // Silently ignore if auxiliary endpoints require extra permissions
+      // Silently ignore network errors on auxiliary dropdown data
     }
-  }, [getHeaders]);
+  }, [canViewAndEdit, getHeaders]);
 
   useEffect(() => {
-    fetchAchievementsAndCount();
-  }, [fetchAchievementsAndCount]);
+    if (!roleLoading && canViewAndEdit) {
+      fetchAchievementsAndCount();
+    }
+  }, [roleLoading, canViewAndEdit, fetchAchievementsAndCount]);
 
   useEffect(() => {
-    fetchTitlesAndTrophies();
-  }, [fetchTitlesAndTrophies]);
+    if (!roleLoading && canViewAndEdit) {
+      fetchTitlesAndTrophies();
+    }
+  }, [roleLoading, canViewAndEdit, fetchTitlesAndTrophies]);
 
   // 2. Lookup Handler (Achievement by ID OR User's Achievements by User ID)
   const handleLookup = async (
@@ -255,6 +357,7 @@ export default function SysAdminAchievementManagementPage() {
     overrideValue?: string
   ) => {
     if (e) e.preventDefault();
+    if (!canViewAndEdit) return;
 
     const mode = overrideMode || lookupMode;
     const query = (overrideValue ?? lookupQuery).trim();
@@ -282,7 +385,8 @@ export default function SysAdminAchievementManagementPage() {
         );
 
         if (!res.ok) {
-          throw new Error(`Achievement lookup failed (HTTP ${res.status})`);
+          showToast("error", `Achievement lookup failed (HTTP ${res.status})`);
+          return;
         }
 
         const data: GetAchievementDto = await res.json();
@@ -307,9 +411,11 @@ export default function SysAdminAchievementManagementPage() {
         ]);
 
         if (!listRes.ok) {
-          throw new Error(
+          showToast(
+            "error",
             `Failed to fetch user achievements (HTTP ${listRes.status})`
           );
+          return;
         }
 
         const listData: GetUserAchievementDto[] = await listRes.json();
@@ -325,16 +431,22 @@ export default function SysAdminAchievementManagementPage() {
 
         setInspectedUserId(query);
       }
-    } catch (err: any) {
-      showToast("error", err.message || "Lookup request failed.");
+    } catch {
+      showToast("error", "Lookup request failed.");
     } finally {
       setLookupLoading(false);
     }
   };
 
   // 3. Create Achievement (POST /api/achievements/dev/create)
+  // Allowed for ADMIN, DEVELOPER, and EDITOR
   const handleCreateAchievement = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canViewAndEdit) {
+      showToast("error", "Insufficient role permissions.");
+      return;
+    }
+
     if (!createForm.name.trim()) {
       showToast("error", "Achievement name is required.");
       return;
@@ -358,7 +470,8 @@ export default function SysAdminAchievementManagementPage() {
       });
 
       if (!res.ok) {
-        throw new Error(`Failed to create achievement (HTTP ${res.status})`);
+        showToast("error", `Failed to create achievement (HTTP ${res.status})`);
+        return;
       }
 
       showToast("success", "Achievement created successfully.");
@@ -371,15 +484,17 @@ export default function SysAdminAchievementManagementPage() {
         trophyId: "",
       });
       fetchAchievementsAndCount();
-    } catch (err: any) {
-      showToast("error", err.message || "Error creating achievement.");
+    } catch {
+      showToast("error", "Error creating achievement.");
     } finally {
       setSubmitting(false);
     }
   };
 
   // 4. Open Edit Modal & Update Achievement (PATCH /api/achievements/dev/update?achievementId=...)
+  // Allowed for ADMIN, DEVELOPER, and EDITOR
   const openEditModal = (ach: GetAchievementDto) => {
+    if (!canViewAndEdit) return;
     setAchievementToEdit(ach);
     setEditForm({
       name: ach.name,
@@ -393,7 +508,8 @@ export default function SysAdminAchievementManagementPage() {
 
   const handleUpdateAchievement = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!achievementToEdit) return;
+    if (!achievementToEdit || !canViewAndEdit) return;
+
     if (!editForm.name.trim()) {
       showToast("error", "Achievement name is required.");
       return;
@@ -423,7 +539,8 @@ export default function SysAdminAchievementManagementPage() {
       );
 
       if (!res.ok) {
-        throw new Error(`Failed to update achievement (HTTP ${res.status})`);
+        showToast("error", `Failed to update achievement (HTTP ${res.status})`);
+        return;
       }
 
       const updated: GetAchievementDto = await res.json();
@@ -437,18 +554,22 @@ export default function SysAdminAchievementManagementPage() {
 
       showToast("success", "Achievement updated successfully.");
       setAchievementToEdit(null);
-    } catch (err: any) {
-      showToast("error", err.message || "Error updating achievement.");
+    } catch {
+      showToast("error", "Error updating achievement.");
     } finally {
       setSubmitting(false);
     }
   };
 
   // 5. Delete Achievement (DELETE /api/achievements/dev/delete?achievementId=...)
+  // Allowed ONLY for ADMIN and DEVELOPER
   const handleDeleteAchievement = async () => {
-    if (!achievementToDelete) return;
-    setSubmitting(true);
+    if (!achievementToDelete || !canGiveRevokeOrDelete) {
+      showToast("error", "Only ADMIN and DEVELOPER roles can delete achievements.");
+      return;
+    }
 
+    setSubmitting(true);
     try {
       const params = new URLSearchParams({
         achievementId: achievementToDelete.id,
@@ -462,17 +583,20 @@ export default function SysAdminAchievementManagementPage() {
       );
 
       if (!res.ok) {
-        throw new Error(`Delete failed (HTTP ${res.status})`);
+        showToast("error", `Delete failed (HTTP ${res.status})`);
+        return;
       }
 
       showToast("success", "Achievement permanently deleted.");
       setAchievementToDelete(null);
+
       if (inspectedAchievement?.id === achievementToDelete.id) {
         setInspectedAchievement(null);
       }
+
       fetchAchievementsAndCount();
-    } catch (err: any) {
-      showToast("error", err.message || "Failed to delete achievement.");
+    } catch {
+      showToast("error", "Failed to delete achievement.");
     } finally {
       setSubmitting(false);
     }
@@ -481,8 +605,14 @@ export default function SysAdminAchievementManagementPage() {
   // 6. Give or Revoke User Achievement
   // POST /api/achievements/dev/give?userId=...&achievementId=...
   // DELETE /api/achievements/dev/revoke?userId=...&achievementId=...
+  // Allowed ONLY for ADMIN and DEVELOPER
   const handleGiveOrRevoke = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canGiveRevokeOrDelete) {
+      showToast("error", "Only ADMIN and DEVELOPER roles can give or revoke achievements.");
+      return;
+    }
+
     const uId = grantUserId.trim();
     const aId = grantAchievementId.trim();
 
@@ -509,9 +639,11 @@ export default function SysAdminAchievementManagementPage() {
       });
 
       if (!res.ok) {
-        throw new Error(
+        showToast(
+          "error",
           `Failed to ${grantMode} achievement (HTTP ${res.status})`
         );
+        return;
       }
 
       showToast(
@@ -520,25 +652,26 @@ export default function SysAdminAchievementManagementPage() {
           ? `Granted achievement to user ${uId}.`
           : `Revoked achievement from user ${uId}.`
       );
-
       setIsGiveRevokeModalOpen(false);
 
       // Refresh User Achievements Drawer if currently viewing that user
       if (inspectedUserId && inspectedUserId === uId) {
         handleLookup(undefined, "userId", uId);
       }
-    } catch (err: any) {
-      showToast("error", err.message || `Error during ${grantMode} operation.`);
+    } catch {
+      showToast("error", `Error during ${grantMode} operation.`);
     } finally {
       setSubmitting(false);
     }
   };
 
-  // Direct Revoke Helper inside User Drawer
+  // Direct Revoke Helper inside User Drawer (Only ADMIN & DEVELOPER)
   const handleQuickRevokeFromUser = async (
     userId: string,
     achievementId: string
   ) => {
+    if (!canGiveRevokeOrDelete) return;
+
     try {
       const params = new URLSearchParams({ userId, achievementId });
       const res = await fetch(
@@ -550,13 +683,14 @@ export default function SysAdminAchievementManagementPage() {
       );
 
       if (!res.ok) {
-        throw new Error(`Revoke failed (HTTP ${res.status})`);
+        showToast("error", `Revoke failed (HTTP ${res.status})`);
+        return;
       }
 
       showToast("success", "Achievement revoked from user.");
       handleLookup(undefined, "userId", userId);
-    } catch (err: any) {
-      showToast("error", err.message || "Could not revoke achievement.");
+    } catch {
+      showToast("error", "Could not revoke achievement.");
     }
   };
 
@@ -566,10 +700,41 @@ export default function SysAdminAchievementManagementPage() {
 
   const currentPage = Math.floor(offset / limit) + 1;
   const totalPages = Math.max(1, Math.ceil(totalCount / limit));
+
   const linkedTitlesCount = achievements.filter((a) => Boolean(a.titleId)).length;
   const linkedTrophiesCount = achievements.filter((a) =>
     Boolean(a.trophyId)
   ).length;
+
+  // ==========================================
+  // Role Verification Loading / Access Denied Views
+  // ==========================================
+
+  if (roleLoading) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center font-sans">
+        <div className="text-sm text-slate-400 animate-pulse">
+          Verifying SysAdmin permissions...
+        </div>
+      </div>
+    );
+  }
+
+  if (accessDenied || !canViewAndEdit) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4 font-sans">
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 text-center space-y-3 shadow-2xl">
+          <div className="text-rose-400 text-lg font-bold">Access Restricted</div>
+          <p className="text-xs text-slate-400">
+            You need <span className="text-slate-200 font-semibold">ADMIN</span>,{" "}
+            <span className="text-slate-200 font-semibold">DEVELOPER</span>, or{" "}
+            <span className="text-slate-200 font-semibold">EDITOR</span> role to
+            access SysAdmin Achievement Management.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 font-sans">
@@ -594,22 +759,28 @@ export default function SysAdminAchievementManagementPage() {
       {/* Top Header */}
       <header className="border-b border-slate-800 bg-slate-900/60 backdrop-blur sticky top-0 z-30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-4">
-          <div>
+          <div className="flex items-center gap-3">
             <h1 className="text-xl font-bold tracking-tight text-white">
               SysAdmin Achievement Management
             </h1>
+            {userRole && (
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-500/10 text-indigo-300 border border-indigo-500/30">
+                {userRole}
+              </span>
+            )}
           </div>
-
           <div className="flex items-center gap-3">
-            <button
-              onClick={() => {
-                setGrantMode("give");
-                setIsGiveRevokeModalOpen(true);
-              }}
-              className="px-4 py-2 rounded-lg text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition flex items-center gap-2"
-            >
-              <span>★</span> Give / Revoke User Achievement
-            </button>
+            {canGiveRevokeOrDelete && (
+              <button
+                onClick={() => {
+                  setGrantMode("give");
+                  setIsGiveRevokeModalOpen(true);
+                }}
+                className="px-4 py-2 rounded-lg text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition flex items-center gap-2"
+              >
+                <span>★</span> Give / Revoke User Achievement
+              </button>
+            )}
             <button
               onClick={() => setIsCreateModalOpen(true)}
               className="px-4 py-2 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/20 transition flex items-center gap-2"
@@ -718,7 +889,6 @@ export default function SysAdminAchievementManagementPage() {
                 </code>
               </p>
             </div>
-
             <div className="flex items-center gap-3">
               <label className="text-xs text-slate-400">Limit:</label>
               <select
@@ -836,7 +1006,6 @@ export default function SysAdminAchievementManagementPage() {
                               </span>
                             </div>
                           ) : null}
-
                           {ach.trophy || ach.trophyId ? (
                             <div className="flex items-center gap-1.5">
                               <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-300 border border-purple-500/30 truncate max-w-[180px]">
@@ -844,7 +1013,6 @@ export default function SysAdminAchievementManagementPage() {
                               </span>
                             </div>
                           ) : null}
-
                           {!ach.title &&
                             !ach.titleId &&
                             !ach.trophy &&
@@ -874,28 +1042,32 @@ export default function SysAdminAchievementManagementPage() {
                           >
                             Inspect
                           </button>
-                          <button
-                            onClick={() => {
-                              setGrantMode("give");
-                              setGrantAchievementId(ach.id);
-                              setIsGiveRevokeModalOpen(true);
-                            }}
-                            className="px-2.5 py-1 rounded-lg text-xs font-medium bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/20 transition"
-                          >
-                            Give
-                          </button>
+                          {canGiveRevokeOrDelete && (
+                            <button
+                              onClick={() => {
+                                setGrantMode("give");
+                                setGrantAchievementId(ach.id);
+                                setIsGiveRevokeModalOpen(true);
+                              }}
+                              className="px-2.5 py-1 rounded-lg text-xs font-medium bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/20 transition"
+                            >
+                              Give
+                            </button>
+                          )}
                           <button
                             onClick={() => openEditModal(ach)}
                             className="px-2.5 py-1 rounded-lg text-xs font-medium bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 border border-indigo-500/20 transition"
                           >
                             Edit
                           </button>
-                          <button
-                            onClick={() => setAchievementToDelete(ach)}
-                            className="px-2.5 py-1 rounded-lg text-xs font-medium bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition"
-                          >
-                            Delete
-                          </button>
+                          {canGiveRevokeOrDelete && (
+                            <button
+                              onClick={() => setAchievementToDelete(ach)}
+                              className="px-2.5 py-1 rounded-lg text-xs font-medium bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition"
+                            >
+                              Delete
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -941,8 +1113,9 @@ export default function SysAdminAchievementManagementPage() {
 
       {/* ==========================================
           MODAL 1: Create Achievement (POST /api/achievements/dev/create)
+          Allowed: ADMIN, DEVELOPER, EDITOR
           ========================================== */}
-      {isCreateModalOpen && (
+      {isCreateModalOpen && canViewAndEdit && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl">
             <div className="flex items-center justify-between mb-4">
@@ -1108,8 +1281,9 @@ export default function SysAdminAchievementManagementPage() {
 
       {/* ==========================================
           MODAL 2: Edit Achievement (PATCH /api/achievements/dev/update)
+          Allowed: ADMIN, DEVELOPER, EDITOR
           ========================================== */}
-      {achievementToEdit && (
+      {achievementToEdit && canViewAndEdit && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl">
             <div className="flex items-center justify-between mb-4">
@@ -1261,8 +1435,9 @@ export default function SysAdminAchievementManagementPage() {
 
       {/* ==========================================
           MODAL 3: Delete Confirmation (DELETE /api/achievements/dev/delete)
+          Allowed ONLY: ADMIN, DEVELOPER
           ========================================== */}
-      {achievementToDelete && (
+      {achievementToDelete && canGiveRevokeOrDelete && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl">
             <h3 className="text-lg font-bold text-white">Delete Achievement</h3>
@@ -1301,8 +1476,9 @@ export default function SysAdminAchievementManagementPage() {
       {/* ==========================================
           MODAL 4: Give / Revoke User Achievement
           (POST /api/achievements/dev/give | DELETE /api/achievements/dev/revoke)
+          Allowed ONLY: ADMIN, DEVELOPER
           ========================================== */}
-      {isGiveRevokeModalOpen && (
+      {isGiveRevokeModalOpen && canGiveRevokeOrDelete && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl">
             <div className="flex items-center justify-between mb-4">
@@ -1486,12 +1662,14 @@ export default function SysAdminAchievementManagementPage() {
                     {inspectedAchievement.condition || "None"}
                   </span>
                 </div>
+
                 <div className="flex justify-between py-2 border-b border-slate-800/80">
                   <span className="text-slate-400">Title ID</span>
                   <span className="text-slate-200 font-mono">
                     {inspectedAchievement.titleId || "None"}
                   </span>
                 </div>
+
                 {inspectedAchievement.title && (
                   <div className="p-3 rounded-xl bg-amber-500/5 border border-amber-500/20 space-y-1">
                     <div className="text-amber-300 font-semibold">
@@ -1510,6 +1688,7 @@ export default function SysAdminAchievementManagementPage() {
                     {inspectedAchievement.trophyId || "None"}
                   </span>
                 </div>
+
                 {inspectedAchievement.trophy && (
                   <div className="p-3 rounded-xl bg-purple-500/5 border border-purple-500/20 space-y-1">
                     <div className="text-purple-300 font-semibold">
@@ -1587,16 +1766,18 @@ export default function SysAdminAchievementManagementPage() {
                     {userAchievementTotalCount}
                   </div>
                 </div>
-                <button
-                  onClick={() => {
-                    setGrantMode("give");
-                    setGrantUserId(inspectedUserId);
-                    setIsGiveRevokeModalOpen(true);
-                  }}
-                  className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white transition"
-                >
-                  + Grant Achievement
-                </button>
+                {canGiveRevokeOrDelete && (
+                  <button
+                    onClick={() => {
+                      setGrantMode("give");
+                      setGrantUserId(inspectedUserId);
+                      setIsGiveRevokeModalOpen(true);
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white transition"
+                  >
+                    + Grant Achievement
+                  </button>
+                )}
               </div>
 
               {userAchievements.length === 0 ? (
@@ -1625,17 +1806,19 @@ export default function SysAdminAchievementManagementPage() {
                           {new Date(ua.unlockedAt).toLocaleString()}
                         </div>
                       </div>
-                      <button
-                        onClick={() =>
-                          handleQuickRevokeFromUser(
-                            ua.userId,
-                            ua.achievementId
-                          )
-                        }
-                        className="px-2.5 py-1 rounded-lg text-xs font-medium bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition flex-shrink-0"
-                      >
-                        Revoke
-                      </button>
+                      {canGiveRevokeOrDelete && (
+                        <button
+                          onClick={() =>
+                            handleQuickRevokeFromUser(
+                              ua.userId,
+                              ua.achievementId
+                            )
+                          }
+                          className="px-2.5 py-1 rounded-lg text-xs font-medium bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition flex-shrink-0"
+                        >
+                          Revoke
+                        </button>
+                      )}
                     </div>
                   ))}
                 </div>

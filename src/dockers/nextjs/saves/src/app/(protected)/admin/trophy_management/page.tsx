@@ -3,8 +3,28 @@
 import React, { useState, useEffect, useCallback } from "react";
 
 // ==========================================
-// OpenAPI TypeScript Definitions (Trophies)
+// OpenAPI TypeScript Definitions (Auth / Profile / Trophies)
 // ==========================================
+
+export type UserRole = "ADMIN" | "DEVELOPER" | "EDITOR" | "USER";
+
+export interface UserProfileBase {
+  displayName: string | null;
+  avatarUrl: string | null;
+  pronoun: "he/him" | "she/her" | "they/them" | "prefer not to say" | null;
+  signature: string | null;
+  activeTitleId: string | null;
+  cardTheme: "standard" | "Nasturzia";
+}
+
+export interface GetUserProfileDto {
+  tagId: string;
+  email: string;
+  role: UserRole;
+  createdAt: string;
+  titleName: string | null;
+  user_profile: UserProfileBase;
+}
 
 export interface TrophyDto {
   id: string;
@@ -56,10 +76,37 @@ export interface UserTrophyDto {
 }
 
 // ==========================================
+// Role Permission Helpers
+// ==========================================
+
+const ALLOWED_SYSADMIN_ROLES: UserRole[] = ["ADMIN", "DEVELOPER", "EDITOR"];
+const ELEVATED_TROPHY_ROLES: UserRole[] = ["ADMIN", "DEVELOPER"];
+
+// ==========================================
 // Main Component
 // ==========================================
 
 export default function SysAdminTrophyManagementPage() {
+  // Auth & Role State
+  const [currentUser, setCurrentUser] = useState<GetUserProfileDto | null>(null);
+  const [authChecking, setAuthChecking] = useState<boolean>(true);
+  const [accessDenied, setAccessDenied] = useState<boolean>(false);
+
+  const userRole: UserRole | null = currentUser?.role ?? null;
+
+  // ADMIN, DEVELOPER, EDITOR: can view page, create, update, and upload pic
+  const canAccessPage = Boolean(
+    userRole && ALLOWED_SYSADMIN_ROLES.includes(userRole)
+  );
+  const canEditTrophy = Boolean(
+    userRole && ALLOWED_SYSADMIN_ROLES.includes(userRole)
+  );
+
+  // ONLY ADMIN and DEVELOPER: can give, revoke, and delete trophies
+  const canGiveRevokeDelete = Boolean(
+    userRole && ELEVATED_TROPHY_ROLES.includes(userRole)
+  );
+
   // Data & Pagination State
   const [trophies, setTrophies] = useState<TrophyDto[]>([]);
   const [totalCount, setTotalCount] = useState<number>(0);
@@ -70,19 +117,25 @@ export default function SysAdminTrophyManagementPage() {
   // Single Trophy Lookup State (GET /api/trophies/find?trophyId=...)
   const [lookupTrophyId, setLookupTrophyId] = useState<string>("");
   const [lookupLoading, setLookupLoading] = useState<boolean>(false);
-  const [inspectedTrophy, setInspectedTrophy] = useState<GetTrophyDto | null>(null);
+  const [inspectedTrophy, setInspectedTrophy] = useState<GetTrophyDto | null>(
+    null
+  );
 
   // User Trophies Inspector State (GET /api/trophies & GET /api/trophies/totalUserCount)
   const [userSearchId, setUserSearchId] = useState<string>("");
   const [userTrophies, setUserTrophies] = useState<GetUserTrophyDto[]>([]);
   const [userTrophyCount, setUserTrophyCount] = useState<number | null>(null);
-  const [userTrophiesLoading, setUserTrophiesLoading] = useState<boolean>(false);
-  const [isUserTrophiesDrawerOpen, setIsUserTrophiesDrawerOpen] = useState<boolean>(false);
+  const [userTrophiesLoading, setUserTrophiesLoading] =
+    useState<boolean>(false);
+  const [isUserTrophiesDrawerOpen, setIsUserTrophiesDrawerOpen] =
+    useState<boolean>(false);
 
   // Modals State
   const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
   const [trophyToEdit, setTrophyToEdit] = useState<TrophyDto | null>(null);
-  const [trophyToUploadPic, setTrophyToUploadPic] = useState<TrophyDto | null>(null);
+  const [trophyToUploadPic, setTrophyToUploadPic] = useState<TrophyDto | null>(
+    null
+  );
   const [trophyToDelete, setTrophyToDelete] = useState<TrophyDto | null>(null);
   const [grantRevokeModal, setGrantRevokeModal] = useState<{
     mode: "give" | "revoke";
@@ -113,10 +166,10 @@ export default function SysAdminTrophyManagementPage() {
     message: string;
   } | null>(null);
 
-  const showToast = (type: "success" | "error", message: string) => {
+  const showToast = useCallback((type: "success" | "error", message: string) => {
     setToast({ type, message });
     setTimeout(() => setToast(null), 4000);
-  };
+  }, []);
 
   const getHeaders = useCallback(() => {
     return {
@@ -125,11 +178,64 @@ export default function SysAdminTrophyManagementPage() {
   }, []);
 
   // ==========================================
+  // 0. Check User Profile & Role First (GET /api/user/profile)
+  // ==========================================
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const verifyUserRole = async () => {
+      setAuthChecking(true);
+      try {
+        const res = await fetch("/api/user/profile", {
+          method: "GET",
+          headers: getHeaders(),
+        });
+
+        if (!res.ok) {
+          if (isMounted) {
+            setAccessDenied(true);
+            setLoading(false);
+          }
+          return;
+        }
+
+        const profile: GetUserProfileDto = await res.json();
+        if (isMounted) {
+          setCurrentUser(profile);
+          if (!ALLOWED_SYSADMIN_ROLES.includes(profile.role)) {
+            setAccessDenied(true);
+            setLoading(false);
+          }
+        }
+      } catch {
+        if (isMounted) {
+          setAccessDenied(true);
+          setLoading(false);
+        }
+      } finally {
+        if (isMounted) {
+          setAuthChecking(false);
+        }
+      }
+    };
+
+    verifyUserRole();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [getHeaders]);
+
+  // ==========================================
   // API Handlers
   // ==========================================
 
   // 1. Fetch All Trophies (GET /api/trophies/dev/all) & Total Count (GET /api/trophies/allTotalCount)
+  // Allowed for: ADMIN, DEVELOPER, EDITOR
   const fetchTrophiesAndCount = useCallback(async () => {
+    if (!canAccessPage) return;
+
     setLoading(true);
     try {
       const [trophiesRes, countRes] = await Promise.all([
@@ -143,7 +249,11 @@ export default function SysAdminTrophyManagementPage() {
       ]);
 
       if (!trophiesRes.ok) {
-        throw new Error(`Failed to fetch trophies (HTTP ${trophiesRes.status})`);
+        showToast(
+          "error",
+          `Failed to fetch trophies (HTTP ${trophiesRes.status})`
+        );
+        return;
       }
 
       const trophiesData: TrophyDto[] = await trophiesRes.json();
@@ -153,22 +263,29 @@ export default function SysAdminTrophyManagementPage() {
         const countData: GetAllTrophiesCountDto = await countRes.json();
         setTotalCount(countData.totalCount);
       }
-    } catch (err: any) {
-      showToast("error", err.message || "Error connecting to backend service.");
+    } catch {
+      showToast("error", "Error connecting to backend service.");
     } finally {
       setLoading(false);
     }
-  }, [limit, offset, getHeaders]);
+  }, [canAccessPage, limit, offset, getHeaders, showToast]);
 
   useEffect(() => {
-    fetchTrophiesAndCount();
-  }, [fetchTrophiesAndCount]);
+    if (!authChecking && canAccessPage) {
+      fetchTrophiesAndCount();
+    }
+  }, [authChecking, canAccessPage, fetchTrophiesAndCount]);
 
   // 2. Lookup Single Trophy (GET /api/trophies/find?trophyId=...)
-  const handleTrophyLookup = async (e?: React.FormEvent, overrideId?: string) => {
+  // Allowed for: ADMIN, DEVELOPER, EDITOR
+  const handleTrophyLookup = async (
+    e?: React.FormEvent,
+    overrideId?: string
+  ) => {
     if (e) e.preventDefault();
-    const query = (overrideId ?? lookupTrophyId).trim();
+    if (!canAccessPage) return;
 
+    const query = (overrideId ?? lookupTrophyId).trim();
     if (!query) {
       showToast("error", "Please enter a Trophy UUID.");
       return;
@@ -183,23 +300,29 @@ export default function SysAdminTrophyManagementPage() {
       });
 
       if (!res.ok) {
-        throw new Error(`Trophy lookup failed (HTTP ${res.status})`);
+        showToast("error", `Trophy lookup failed (HTTP ${res.status})`);
+        return;
       }
 
       const data: GetTrophyDto = await res.json();
       setInspectedTrophy(data);
-    } catch (err: any) {
-      showToast("error", err.message || "Failed to find trophy.");
+    } catch {
+      showToast("error", "Failed to find trophy.");
     } finally {
       setLookupLoading(false);
     }
   };
 
   // 3. Lookup User's Trophies & Count (GET /api/trophies & GET /api/trophies/totalUserCount)
-  const handleUserTrophiesLookup = async (e?: React.FormEvent, overrideUserId?: string) => {
+  // Allowed for: ADMIN, DEVELOPER, EDITOR
+  const handleUserTrophiesLookup = async (
+    e?: React.FormEvent,
+    overrideUserId?: string
+  ) => {
     if (e) e.preventDefault();
-    const uid = (overrideUserId ?? userSearchId).trim();
+    if (!canAccessPage) return;
 
+    const uid = (overrideUserId ?? userSearchId).trim();
     if (!uid) {
       showToast("error", "Please enter a User UUID to inspect their trophies.");
       return;
@@ -207,16 +330,26 @@ export default function SysAdminTrophyManagementPage() {
 
     setUserTrophiesLoading(true);
     try {
-      const params = new URLSearchParams({ userId: uid, limit: "50", offset: "0" });
+      const params = new URLSearchParams({
+        userId: uid,
+        limit: "50",
+        offset: "0",
+      });
       const countParams = new URLSearchParams({ userId: uid });
 
       const [listRes, countRes] = await Promise.all([
         fetch(`/api/trophies?${params.toString()}`, { method: "GET" }),
-        fetch(`/api/trophies/totalUserCount?${countParams.toString()}`, { method: "GET" }),
+        fetch(`/api/trophies/totalUserCount?${countParams.toString()}`, {
+          method: "GET",
+        }),
       ]);
 
       if (!listRes.ok) {
-        throw new Error(`Failed to fetch user trophies (HTTP ${listRes.status})`);
+        showToast(
+          "error",
+          `Failed to fetch user trophies (HTTP ${listRes.status})`
+        );
+        return;
       }
 
       const listData: GetUserTrophyDto[] = await listRes.json();
@@ -230,16 +363,22 @@ export default function SysAdminTrophyManagementPage() {
       }
 
       setIsUserTrophiesDrawerOpen(true);
-    } catch (err: any) {
-      showToast("error", err.message || "Failed to fetch user trophies.");
+    } catch {
+      showToast("error", "Failed to fetch user trophies.");
     } finally {
       setUserTrophiesLoading(false);
     }
   };
 
   // 4. Create Trophy (POST /api/trophies/dev/create)
+  // Allowed for: ADMIN, DEVELOPER, EDITOR
   const handleCreateTrophy = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canEditTrophy) {
+      showToast("error", "You do not have permission to create trophies.");
+      return;
+    }
+
     if (!createForm.name.trim()) {
       showToast("error", "Trophy name is required.");
       return;
@@ -260,24 +399,26 @@ export default function SysAdminTrophyManagementPage() {
       });
 
       if (!res.ok) {
-        throw new Error(`Failed to create trophy (HTTP ${res.status})`);
+        showToast("error", `Failed to create trophy (HTTP ${res.status})`);
+        return;
       }
 
       showToast("success", "Trophy created successfully.");
       setIsCreateModalOpen(false);
       setCreateForm({ name: "", description: "", imageUrl: "" });
       fetchTrophiesAndCount();
-    } catch (err: any) {
-      showToast("error", err.message || "Error creating trophy.");
+    } catch {
+      showToast("error", "Error creating trophy.");
     } finally {
       setSubmitting(false);
     }
   };
 
   // 5. Update Trophy (PATCH /api/trophies/dev/update?trophyId=...)
+  // Allowed for: ADMIN, DEVELOPER, EDITOR
   const handleUpdateTrophy = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!trophyToEdit) return;
+    if (!canEditTrophy || !trophyToEdit) return;
 
     setSubmitting(true);
     const payload: TrophiesUpdateDto = {
@@ -295,29 +436,35 @@ export default function SysAdminTrophyManagementPage() {
       });
 
       if (!res.ok) {
-        throw new Error(`Failed to update trophy (HTTP ${res.status})`);
+        showToast("error", `Failed to update trophy (HTTP ${res.status})`);
+        return;
       }
 
       const updated: GetTrophyDto = await res.json();
-      setTrophies((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
+      setTrophies((prev) =>
+        prev.map((t) => (t.id === updated.id ? updated : t))
+      );
       if (inspectedTrophy?.id === updated.id) {
         setInspectedTrophy(updated);
       }
 
       showToast("success", "Trophy updated successfully.");
       setTrophyToEdit(null);
-    } catch (err: any) {
-      showToast("error", err.message || "Error updating trophy.");
+    } catch {
+      showToast("error", "Error updating trophy.");
     } finally {
       setSubmitting(false);
     }
   };
 
   // 6. Upload Trophy Picture (POST /api/trophies/dev/uploadPic?trophyId=...)
+  // Allowed for: ADMIN, DEVELOPER, EDITOR
   const handleUploadPic = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canEditTrophy) return;
+
     if (!trophyToUploadPic || !selectedFile) {
-      showToast("error", "Please select an image file (JPG).");
+      showToast("error", "Please select an image file (JPG, PNG, or SVG).");
       return;
     }
 
@@ -327,17 +474,23 @@ export default function SysAdminTrophyManagementPage() {
       formData.append("file", selectedFile);
 
       const params = new URLSearchParams({ trophyId: trophyToUploadPic.id });
-      const res = await fetch(`/api/trophies/dev/uploadPic?${params.toString()}`, {
-        method: "POST",
-        body: formData, // Browser automatically sets Content-Type with multipart boundary
-      });
+      const res = await fetch(
+        `/api/trophies/dev/uploadPic?${params.toString()}`,
+        {
+          method: "POST",
+          body: formData,
+        }
+      );
 
       if (!res.ok) {
-        throw new Error(`Failed to upload image (HTTP ${res.status})`);
+        showToast("error", `Failed to upload image (HTTP ${res.status})`);
+        return;
       }
 
       const updated: GetTrophyDto = await res.json();
-      setTrophies((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
+      setTrophies((prev) =>
+        prev.map((t) => (t.id === updated.id ? updated : t))
+      );
       if (inspectedTrophy?.id === updated.id) {
         setInspectedTrophy(updated);
       }
@@ -345,8 +498,8 @@ export default function SysAdminTrophyManagementPage() {
       showToast("success", "Trophy image uploaded successfully.");
       setTrophyToUploadPic(null);
       setSelectedFile(null);
-    } catch (err: any) {
-      showToast("error", err.message || "Error uploading trophy image.");
+    } catch {
+      showToast("error", "Error uploading trophy image.");
     } finally {
       setSubmitting(false);
     }
@@ -355,9 +508,10 @@ export default function SysAdminTrophyManagementPage() {
   // 7. Give or Revoke User Trophy
   // Give: POST /api/trophies/dev/give?targetUserId=...&targetTrophyId=...
   // Revoke: DELETE /api/trophies/dev/revoke?userId=...&trophyId=...
+  // Allowed ONLY for: ADMIN, DEVELOPER
   const handleGrantOrRevoke = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!grantRevokeModal) return;
+    if (!canGiveRevokeDelete || !grantRevokeModal) return;
 
     const uid = targetUserIdInput.trim();
     const tid = (grantRevokeModal.trophy?.id || targetTrophyIdInput).trim();
@@ -379,7 +533,8 @@ export default function SysAdminTrophyManagementPage() {
         });
 
         if (!res.ok) {
-          throw new Error(`Failed to give trophy (HTTP ${res.status})`);
+          showToast("error", `Failed to give trophy (HTTP ${res.status})`);
+          return;
         }
         showToast("success", `Trophy granted to user ${uid}.`);
       } else {
@@ -387,12 +542,16 @@ export default function SysAdminTrophyManagementPage() {
           userId: uid,
           trophyId: tid,
         });
-        const res = await fetch(`/api/trophies/dev/revoke?${params.toString()}`, {
-          method: "DELETE",
-        });
+        const res = await fetch(
+          `/api/trophies/dev/revoke?${params.toString()}`,
+          {
+            method: "DELETE",
+          }
+        );
 
         if (!res.ok) {
-          throw new Error(`Failed to revoke trophy (HTTP ${res.status})`);
+          showToast("error", `Failed to revoke trophy (HTTP ${res.status})`);
+          return;
         }
         showToast("success", `Trophy revoked from user ${uid}.`);
       }
@@ -400,16 +559,17 @@ export default function SysAdminTrophyManagementPage() {
       setGrantRevokeModal(null);
       setTargetUserIdInput("");
       setTargetTrophyIdInput("");
-    } catch (err: any) {
-      showToast("error", err.message || `Failed to ${grantRevokeModal.mode} trophy.`);
+    } catch {
+      showToast("error", `Failed to ${grantRevokeModal.mode} trophy.`);
     } finally {
       setSubmitting(false);
     }
   };
 
   // 8. Delete Trophy (DELETE /api/trophies/dev/delete?trophyId=...)
+  // Allowed ONLY for: ADMIN, DEVELOPER
   const handleDeleteTrophy = async () => {
-    if (!trophyToDelete) return;
+    if (!canGiveRevokeDelete || !trophyToDelete) return;
 
     setSubmitting(true);
     try {
@@ -419,7 +579,8 @@ export default function SysAdminTrophyManagementPage() {
       });
 
       if (!res.ok) {
-        throw new Error(`Delete failed (HTTP ${res.status})`);
+        showToast("error", `Delete failed (HTTP ${res.status})`);
+        return;
       }
 
       showToast("success", "Trophy permanently deleted.");
@@ -428,8 +589,8 @@ export default function SysAdminTrophyManagementPage() {
       }
       setTrophyToDelete(null);
       fetchTrophiesAndCount();
-    } catch (err: any) {
-      showToast("error", err.message || "Failed to delete trophy.");
+    } catch {
+      showToast("error", "Failed to delete trophy.");
     } finally {
       setSubmitting(false);
     }
@@ -440,6 +601,7 @@ export default function SysAdminTrophyManagementPage() {
   // ==========================================
 
   const openEditModal = (trophy: TrophyDto) => {
+    if (!canEditTrophy) return;
     setTrophyToEdit(trophy);
     setEditForm({
       name: trophy.name,
@@ -449,12 +611,44 @@ export default function SysAdminTrophyManagementPage() {
   };
 
   const openGrantModal = (mode: "give" | "revoke", trophy?: TrophyDto) => {
+    if (!canGiveRevokeDelete) return;
     setGrantRevokeModal({ mode, trophy });
     setTargetTrophyIdInput(trophy?.id || "");
   };
 
   const currentPage = Math.floor(offset / limit) + 1;
   const totalPages = Math.max(1, Math.ceil(totalCount / limit));
+
+  // ==========================================
+  // Auth / Role Guard Views
+  // ==========================================
+
+  if (authChecking) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center font-sans">
+        <div className="bg-slate-900/70 border border-slate-800 rounded-2xl px-6 py-5 text-sm text-slate-300 shadow-xl">
+          Verifying SysAdmin permissions...
+        </div>
+      </div>
+    );
+  }
+
+  if (accessDenied || !canAccessPage) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4 font-sans">
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 text-center space-y-3 shadow-2xl">
+          <div className="text-2xl">🔒</div>
+          <h1 className="text-lg font-bold text-white">Access Restricted</h1>
+          <p className="text-xs text-slate-400">
+            You must have an <span className="text-slate-200 font-semibold">ADMIN</span>,{" "}
+            <span className="text-slate-200 font-semibold">DEVELOPER</span>, or{" "}
+            <span className="text-slate-200 font-semibold">EDITOR</span> role to view
+            the SysAdmin Trophy Management console.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 font-sans">
@@ -479,31 +673,43 @@ export default function SysAdminTrophyManagementPage() {
       {/* Top Header */}
       <header className="border-b border-slate-800 bg-slate-900/60 backdrop-blur sticky top-0 z-30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-4">
-          <div>
+          <div className="flex items-center gap-3">
             <h1 className="text-xl font-bold tracking-tight text-white">
               SysAdmin Trophy Management
             </h1>
+            {userRole && (
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase tracking-wider bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+                {userRole}
+              </span>
+            )}
           </div>
 
           <div className="flex items-center gap-3">
-            <button
-              onClick={() => openGrantModal("give")}
-              className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 transition"
-            >
-              ★ Give Trophy
-            </button>
-            <button
-              onClick={() => openGrantModal("revoke")}
-              className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 transition"
-            >
-              ⊘ Revoke Trophy
-            </button>
-            <button
-              onClick={() => setIsCreateModalOpen(true)}
-              className="px-4 py-2 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/20 transition flex items-center gap-2"
-            >
-              <span>+</span> Create Trophy
-            </button>
+            {canGiveRevokeDelete && (
+              <>
+                <button
+                  onClick={() => openGrantModal("give")}
+                  className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 transition"
+                >
+                  ★ Give Trophy
+                </button>
+                <button
+                  onClick={() => openGrantModal("revoke")}
+                  className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 transition"
+                >
+                  ⊘ Revoke Trophy
+                </button>
+              </>
+            )}
+
+            {canEditTrophy && (
+              <button
+                onClick={() => setIsCreateModalOpen(true)}
+                className="px-4 py-2 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/20 transition flex items-center gap-2"
+              >
+                <span>+</span> Create Trophy
+              </button>
+            )}
           </div>
         </div>
       </header>
@@ -598,7 +804,9 @@ export default function SysAdminTrophyManagementPage() {
         <div className="bg-slate-900/70 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
           <div className="px-6 py-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h2 className="text-base font-semibold text-white">Trophies Catalog</h2>
+              <h2 className="text-base font-semibold text-white">
+                Trophies Catalog
+              </h2>
               <p className="text-xs text-slate-400">
                 <code className="text-indigo-400">
                   GET /api/trophies/dev/all?limit={limit}&offset={offset}
@@ -666,6 +874,7 @@ export default function SysAdminTrophyManagementPage() {
                         <div className="flex items-center gap-3">
                           <div className="w-11 h-11 rounded-xl bg-slate-800 border border-slate-700 overflow-hidden flex-shrink-0 flex items-center justify-center text-base font-bold text-amber-400">
                             {trophy.imageUrl ? (
+                              // eslint-disable-next-line @next/next/no-img-element
                               <img
                                 src={trophy.imageUrl}
                                 alt={trophy.name}
@@ -725,38 +934,50 @@ export default function SysAdminTrophyManagementPage() {
                       <td className="py-4 px-6 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1.5">
                           <button
-                            onClick={() => handleTrophyLookup(undefined, trophy.id)}
+                            onClick={() =>
+                              handleTrophyLookup(undefined, trophy.id)
+                            }
                             className="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition"
                           >
                             Inspect
                           </button>
-                          <button
-                            onClick={() => openEditModal(trophy)}
-                            className="px-2.5 py-1 rounded-lg text-xs font-medium bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 border border-indigo-500/20 transition"
-                          >
-                            Edit
-                          </button>
-                          <button
-                            onClick={() => {
-                              setTrophyToUploadPic(trophy);
-                              setSelectedFile(null);
-                            }}
-                            className="px-2.5 py-1 rounded-lg text-xs font-medium bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/20 transition"
-                          >
-                            Upload Pic
-                          </button>
-                          <button
-                            onClick={() => openGrantModal("give", trophy)}
-                            className="px-2.5 py-1 rounded-lg text-xs font-medium bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/20 transition"
-                          >
-                            Give
-                          </button>
-                          <button
-                            onClick={() => setTrophyToDelete(trophy)}
-                            className="px-2.5 py-1 rounded-lg text-xs font-medium bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition"
-                          >
-                            Delete
-                          </button>
+
+                          {canEditTrophy && (
+                            <>
+                              <button
+                                onClick={() => openEditModal(trophy)}
+                                className="px-2.5 py-1 rounded-lg text-xs font-medium bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 border border-indigo-500/20 transition"
+                              >
+                                Edit
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setTrophyToUploadPic(trophy);
+                                  setSelectedFile(null);
+                                }}
+                                className="px-2.5 py-1 rounded-lg text-xs font-medium bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/20 transition"
+                              >
+                                Upload Pic
+                              </button>
+                            </>
+                          )}
+
+                          {canGiveRevokeDelete && (
+                            <>
+                              <button
+                                onClick={() => openGrantModal("give", trophy)}
+                                className="px-2.5 py-1 rounded-lg text-xs font-medium bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/20 transition"
+                              >
+                                Give
+                              </button>
+                              <button
+                                onClick={() => setTrophyToDelete(trophy)}
+                                className="px-2.5 py-1 rounded-lg text-xs font-medium bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition"
+                              >
+                                Delete
+                              </button>
+                            </>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -800,13 +1021,16 @@ export default function SysAdminTrophyManagementPage() {
 
       {/* ==========================================
           MODAL 1: Create Trophy (POST /api/trophies/dev/create)
+          Allowed for: ADMIN, DEVELOPER, EDITOR
           ========================================== */}
-      {isCreateModalOpen && (
+      {canEditTrophy && isCreateModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl">
             <div className="flex items-center justify-between mb-4">
               <div>
-                <h3 className="text-lg font-bold text-white">Create New Trophy</h3>
+                <h3 className="text-lg font-bold text-white">
+                  Create New Trophy
+                </h3>
                 <p className="text-xs text-slate-400 font-mono">
                   POST /api/trophies/dev/create
                 </p>
@@ -844,7 +1068,10 @@ export default function SysAdminTrophyManagementPage() {
                   rows={3}
                   value={createForm.description || ""}
                   onChange={(e) =>
-                    setCreateForm({ ...createForm, description: e.target.value })
+                    setCreateForm({
+                      ...createForm,
+                      description: e.target.value,
+                    })
                   }
                   placeholder="Awarded to tournament champions..."
                   className="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:outline-none focus:border-indigo-500"
@@ -889,8 +1116,9 @@ export default function SysAdminTrophyManagementPage() {
 
       {/* ==========================================
           MODAL 2: Update Trophy (PATCH /api/trophies/dev/update)
+          Allowed for: ADMIN, DEVELOPER, EDITOR
           ========================================== */}
-      {trophyToEdit && (
+      {canEditTrophy && trophyToEdit && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl">
             <div className="flex items-center justify-between mb-4">
@@ -975,8 +1203,9 @@ export default function SysAdminTrophyManagementPage() {
 
       {/* ==========================================
           MODAL 3: Upload Trophy Picture (POST /api/trophies/dev/uploadPic)
+          Allowed for: ADMIN, DEVELOPER, EDITOR
           ========================================== */}
-      {trophyToUploadPic && (
+      {canEditTrophy && trophyToUploadPic && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl">
             <div className="flex items-center justify-between mb-4">
@@ -985,7 +1214,8 @@ export default function SysAdminTrophyManagementPage() {
                   Upload Trophy Picture
                 </h3>
                 <p className="text-xs text-slate-400 font-mono">
-                  POST /api/trophies/dev/uploadPic?trophyId={trophyToUploadPic.id}
+                  POST /api/trophies/dev/uploadPic?trophyId=
+                  {trophyToUploadPic.id}
                 </p>
               </div>
               <button
@@ -1007,14 +1237,13 @@ export default function SysAdminTrophyManagementPage() {
               <div className="border-2 border-dashed border-slate-800 rounded-xl p-5 text-center bg-slate-950/60">
                 <input
                   type="file"
-                  accept="image/jpeg,image/jpg,image/png"
-                  onChange={(e) =>
-                    setSelectedFile(e.target.files?.[0] || null)
-                  }
+                  accept="image/jpeg,image/jpg,image/png,image/svg+xml"
+                  onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
                   className="block w-full text-xs text-slate-400 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-600 file:text-white hover:file:bg-indigo-500 cursor-pointer"
                 />
                 <p className="text-[11px] text-slate-500 mt-2">
-                  Multipart form-data field: <code>file</code> (Trophy image file JPG)
+                  Multipart form-data field: <code>file</code> (Max 10MB,
+                  supports JPG, PNG, SVG)
                 </p>
               </div>
 
@@ -1042,8 +1271,9 @@ export default function SysAdminTrophyManagementPage() {
       {/* ==========================================
           MODAL 4: Give / Revoke Trophy
           (POST /api/trophies/dev/give | DELETE /api/trophies/dev/revoke)
+          Allowed ONLY for: ADMIN, DEVELOPER
           ========================================== */}
-      {grantRevokeModal && (
+      {canGiveRevokeDelete && grantRevokeModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl">
             <div className="flex items-center justify-between mb-4">
@@ -1132,8 +1362,9 @@ export default function SysAdminTrophyManagementPage() {
 
       {/* ==========================================
           MODAL 5: Delete Confirmation (DELETE /api/trophies/dev/delete)
+          Allowed ONLY for: ADMIN, DEVELOPER
           ========================================== */}
-      {trophyToDelete && (
+      {canGiveRevokeDelete && trophyToDelete && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl">
             <h3 className="text-lg font-bold text-white">Delete Trophy</h3>
@@ -1147,6 +1378,7 @@ export default function SysAdminTrophyManagementPage() {
               </span>
               ?
             </p>
+
             <div className="mt-6 flex items-center justify-end gap-3">
               <button
                 type="button"
@@ -1177,7 +1409,9 @@ export default function SysAdminTrophyManagementPage() {
             <div className="space-y-6">
               <div className="flex items-center justify-between border-b border-slate-800 pb-4">
                 <div>
-                  <h3 className="text-lg font-bold text-white">Trophy Details</h3>
+                  <h3 className="text-lg font-bold text-white">
+                    Trophy Details
+                  </h3>
                   <p className="text-xs text-slate-400 font-mono">
                     GET /api/trophies/find?trophyId={inspectedTrophy.id}
                   </p>
@@ -1195,6 +1429,7 @@ export default function SysAdminTrophyManagementPage() {
                 <div className="flex items-center gap-4">
                   <div className="w-16 h-16 rounded-2xl bg-slate-800 border-2 border-amber-500/40 overflow-hidden flex items-center justify-center text-2xl">
                     {inspectedTrophy.imageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
                       <img
                         src={inspectedTrophy.imageUrl}
                         alt={inspectedTrophy.name}
@@ -1238,16 +1473,18 @@ export default function SysAdminTrophyManagementPage() {
             </div>
 
             <div className="flex gap-2 pt-4">
-              <button
-                onClick={() => {
-                  const t = inspectedTrophy;
-                  setInspectedTrophy(null);
-                  openEditModal(t);
-                }}
-                className="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold text-white transition"
-              >
-                Edit Trophy
-              </button>
+              {canEditTrophy && (
+                <button
+                  onClick={() => {
+                    const t = inspectedTrophy;
+                    setInspectedTrophy(null);
+                    openEditModal(t);
+                  }}
+                  className="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold text-white transition"
+                >
+                  Edit Trophy
+                </button>
+              )}
               <button
                 onClick={() => setInspectedTrophy(null)}
                 className="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-medium text-slate-200 transition"
@@ -1306,6 +1543,7 @@ export default function SysAdminTrophyManagementPage() {
                       <div className="flex items-center gap-3">
                         <div className="w-10 h-10 rounded-lg bg-slate-800 flex items-center justify-center overflow-hidden">
                           {item.trophy.imageUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
                             <img
                               src={item.trophy.imageUrl}
                               alt={item.trophy.name}
@@ -1326,20 +1564,22 @@ export default function SysAdminTrophyManagementPage() {
                         </div>
                       </div>
 
-                      <button
-                        onClick={() => {
-                          setIsUserTrophiesDrawerOpen(false);
-                          setGrantRevokeModal({
-                            mode: "revoke",
-                            trophy: item.trophy,
-                          });
-                          setTargetUserIdInput(userSearchId);
-                          setTargetTrophyIdInput(item.trophy.id);
-                        }}
-                        className="px-2.5 py-1 rounded-lg text-xs bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20"
-                      >
-                        Revoke
-                      </button>
+                      {canGiveRevokeDelete && (
+                        <button
+                          onClick={() => {
+                            setIsUserTrophiesDrawerOpen(false);
+                            setGrantRevokeModal({
+                              mode: "revoke",
+                              trophy: item.trophy,
+                            });
+                            setTargetUserIdInput(userSearchId);
+                            setTargetTrophyIdInput(item.trophy.id);
+                          }}
+                          className="px-2.5 py-1 rounded-lg text-xs bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20"
+                        >
+                          Revoke
+                        </button>
+                      )}
                     </div>
                   ))
                 )}

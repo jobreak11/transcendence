@@ -24,7 +24,6 @@ import { QueryLimitOffsetDto, zodQueryLimitOffsetSchema } from "../../../zod-sch
 @ApiTags('Trophies')
 @Controller('trophies/dev')
 @UseFilters(HttpAllExceptionsFilter)
-@Roles(Role.ADMIN, Role.DEVELOPER, Role.EDITOR)
 @ApiBearerAuth()
 @UseGuards(IpThrottlerGuard, JwtAuthGuard, RolesGuard, UserThrottlerGuard)
 export class InternalTrophiesDeveloperController {
@@ -38,6 +37,10 @@ export class InternalTrophiesDeveloperController {
     }
 
     // access all the trophies data
+    @ApiOperation({
+        summary: "for ADMIN, DEVELOPER, and EDITOR role"
+    })
+    @Roles(Role.ADMIN, Role.DEVELOPER, Role.EDITOR)
     @Get('all')
     allTrophies(
         @Req() req: any,
@@ -47,6 +50,10 @@ export class InternalTrophiesDeveloperController {
         return this.internalTrophiesService.getAllTrophies(query.limit, query.offset);
     }
 
+    @ApiOperation({
+        summary: "for ADMIN, DEVELOPER and EDITOR role"
+    })
+    @Roles(Role.ADMIN, Role.DEVELOPER, Role.EDITOR)
     @HttpCode(HttpStatus.CREATED)
     @Post('create')
     createTrophy(
@@ -57,7 +64,7 @@ export class InternalTrophiesDeveloperController {
     }
 
     @HttpCode(HttpStatus.CREATED)
-    @ApiOperation({summary: 'Upload user profile picture'})
+    @ApiOperation({summary: 'for ADMIN, DEVELOPER, and EDITOR role', description: "upload the trophy image, 10MB, support jpg, png and svg"})
     @ApiConsumes('multipart/form-data')
     @ApiBody({
         schema: {
@@ -129,6 +136,10 @@ export class InternalTrophiesDeveloperController {
         }
     }
 
+    @ApiOperation({
+        summary: "for ADMIN, DEVELOPER and EDITOR role"
+    })
+    @Roles(Role.ADMIN, Role.DEVELOPER, Role.EDITOR)
     @Patch('update')
     updateTrophyData(
         @Req() req: any,
@@ -140,6 +151,10 @@ export class InternalTrophiesDeveloperController {
     }
 
     @Post('give')
+    @ApiOperation({
+        summary: "for ADMIN and DEVELOPER role"
+    })
+    @Roles(Role.ADMIN, Role.DEVELOPER)
     giveUserTrophy(
         @Req() req: any,
         @Query('targetUserId', ParseUUIDPipe) targetUserId: string,
@@ -150,6 +165,10 @@ export class InternalTrophiesDeveloperController {
     }
 
 
+    @ApiOperation({
+        summary: "for ADMIN and DEVELOPER role",
+    })
+    @Roles(Role.ADMIN, Role.DEVELOPER)
     @Delete('revoke')
     revokeUserTrophy(
         @Req() req: any,
@@ -160,6 +179,10 @@ export class InternalTrophiesDeveloperController {
         return this.internalTrophiesService.revokeUserTrophy(trophyId, userId);
     }
 
+    @ApiOperation({
+        summary: "for ADMIN and DEVELOPER role"
+    })
+    @Roles(Role.ADMIN, Role.DEVELOPER)
     @Delete('delete') 
     deleteUserTrophy(
         @Req() req: any,

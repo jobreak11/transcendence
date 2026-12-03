@@ -41,7 +41,7 @@ export class InternalAuthController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @Get('internal/admin/check')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.ADMIN)
+  @Roles(Role.ADMIN, Role.DEVELOPER)
   internalAdminAuthCheck(@Req() req: any) {
 
   }
@@ -55,7 +55,10 @@ export class InternalAuthController {
       ttl: THROTTLER_AUTH_ADMIN_CHECK_TTL
     }
   })
-  @Roles(Role.ADMIN)
+  @ApiOperation({
+    summary: "for ADMIN, DEVELOPER, and EDITOR Role"
+  })
+  @Roles(Role.ADMIN, Role.DEVELOPER, Role.EDITOR)
   adminAuthCheck(@Req() req: any) {
 
   }

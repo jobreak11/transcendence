@@ -37,7 +37,7 @@ export class InternalUsersDeveloperController {
     }
 
   @ApiOperation({
-    summary: "set the role of the user"
+    summary: "set the role of the user, only ADMIN role"
   })
   @Roles(Role.ADMIN)
   @Throttle({
@@ -82,7 +82,7 @@ export class InternalUsersDeveloperController {
 
   @ApiOperation({
     summary: 'Register a new user account',
-    description: `register new user api for ADMIN role`
+    description: `register new user api for ADMIN, and DEVELOPER role`
   })
   @ApiResponse({status: 201, description: 'User created successfully'})
   @ApiResponse({status: 401, description: 'validation failed.', type: UnauthorizedErrorDto})
@@ -103,7 +103,7 @@ export class InternalUsersDeveloperController {
   @ApiOperation({
     summary: `Delete user from the database`,
     description: `takes access_token from Authorization: Bearer header \
-    and allow only role ${Role.ADMIN} and ${Role.EDITOR} to delete user
+    and allow only role ${Role.ADMIN} and ${Role.DEVELOPER} to delete user
     `
   })
   @ApiUnauthorizedResponse({
@@ -118,7 +118,7 @@ export class InternalUsersDeveloperController {
   })
   @HttpCode(HttpStatus.OK)
   @ApiBearerAuth()
-  @Roles(Role.EDITOR, Role.ADMIN)
+  @Roles(Role.DEVELOPER, Role.ADMIN)
   @Throttle({
     ip: {
       ttl: 10_000,
@@ -142,7 +142,7 @@ export class InternalUsersDeveloperController {
       this.userService.findOne(req.user.id),
     ])
 
-    if (removerUser.role !== Role.ADMIN && user.role !== Role.USER) {
+    if (removerUser.role !== Role.ADMIN && (user.role === Role.ADMIN || user.role === Role.DEVELOPER)) {
       // cannot remove
 
       throw new ForbiddenException("only ADMIN can remove account role higher than user")
@@ -154,7 +154,7 @@ export class InternalUsersDeveloperController {
 
   @ApiOperation({
     summary: "get multiple user info",
-    description: "for ADMIN AND EDITOR"
+    description: "for ADMIN, DEVELOPER, and EDITOR role"
   })
   @Get()
   @Throttle({
@@ -163,7 +163,7 @@ export class InternalUsersDeveloperController {
       ttl: THROTTLER_USER_BATCH_TTL
     }
   })
-  @Roles(Role.ADMIN, Role.EDITOR)
+  @Roles(Role.ADMIN, Role.EDITOR, Role.DEVELOPER)
   @UseGuards(RolesGuard)
   getBatchUsers(
     @Req() req: any,
@@ -180,7 +180,10 @@ export class InternalUsersDeveloperController {
       ttl: THROTTLER_USER_ALLCOUNT_TTL
     }
   })
-  @Roles(Role.ADMIN, Role.EDITOR)
+  @ApiOperation({
+    summary: "for ADMIN, DEVELOPER, and EDITOR role"
+  })
+  @Roles(Role.ADMIN, Role.EDITOR, Role.DEVELOPER)
   @UseGuards(JwtAuthGuard, RolesGuard, ThrottlerGuard)
   async totalUserCount(
     @Req() req:any,
