@@ -30,7 +30,7 @@ export default function SignupForm() {
         )}
 
         <div className="w-full flex items-center justify-between gap-3">
-          <label htmlFor="displayName" className="text-white text-sm whitespace-nowrap">
+          <label htmlFor="displayName" className="text-white text-xl whitespace-nowrap">
             Display Name:
           </label>
           <input
@@ -42,13 +42,13 @@ export default function SignupForm() {
           />
         </div>
         {state?.error?.properties?.displayName?.errors && (
-          <p className="text-red-500 text-xs">
+          <p className="text-red-500 text-base">
             {state.error.properties.displayName.errors[0]}
           </p>
         )}
 
         <div className="w-full flex items-center justify-between gap-3">
-          <label htmlFor="email" className="text-white text-sm whitespace-nowrap">
+          <label htmlFor="email" className="text-white text-xl whitespace-nowrap">
             Email:
           </label>
           <input
@@ -60,13 +60,13 @@ export default function SignupForm() {
           />
         </div>
         {state?.error?.properties?.email?.errors && (
-          <p className="text-red-500 text-xs">
+          <p className="text-red-500 text-base">
             {state.error.properties.email.errors[0]}
           </p>
         )}
 
         <div className="w-full flex items-center justify-between gap-3">
-          <label htmlFor="password" className="text-white text-sm whitespace-nowrap">
+          <label htmlFor="password" className="text-white text-xl whitespace-nowrap">
             Password:
           </label>
           <input
@@ -78,7 +78,7 @@ export default function SignupForm() {
           />
         </div>
         {state?.error?.properties?.password?.errors && (
-          <div className="text-red-500 text-xs">
+          <div className="text-red-500 text-base">
             <ul>
               {state.error.properties.password.errors.map((error: string) => (
                 <li key={error}>{error}</li>
@@ -88,7 +88,7 @@ export default function SignupForm() {
         )}
 
         <div className="w-full flex items-center justify-between gap-3">
-          <label htmlFor="confirmPassword" className="text-white text-sm whitespace-nowrap">
+          <label htmlFor="confirmPassword" className="text-white text-xl whitespace-nowrap">
             Confirm Password:
           </label>
           <input
@@ -105,11 +105,11 @@ export default function SignupForm() {
           </p>
         )}
 
-        <div className="pt-2 flex items-center justify-center w-full gap-2">
+        <div className="pt-2 flex items-center justify-center w-full gap-2 text-2xl">
           <SubmitButton isPending={isPending}>Sign up</SubmitButton>
           <span>or</span>
           <Link
-            className="text-sm underline"
+            className="button"
             href={`/auth/signin?callbackUrl=${encodeURIComponent(callbackUrl)}`}
           >
             Sign in?

@@ -34,7 +34,7 @@ export function OauthButton() {
   return (
     <div className='flex flex-col justify-center items-center gap-3'>
         <button onClick={handle42Login}
-        className="oauth bg-black">
+        className="oauth bg-black text-2xl">
             <Image src={logo42Bordered} alt="" className="h-4 w-4 mr-[3%]"/>Continue with 42
 		    </button>
         <button onClick={handleGoogleLogin}
@@ -42,6 +42,7 @@ export function OauthButton() {
         oauth
         bg-white
         text-black
+        text-2xl
           `}
         >
             <Image src={googleIcon} alt="" className="h-4 w-4 mr-[3%]"/>Continue with Google
