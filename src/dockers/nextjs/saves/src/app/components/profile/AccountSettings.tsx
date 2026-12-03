@@ -355,6 +355,7 @@ export default function AccountSettings({
                 type="text"
                 value={draft.displayName}
                 maxLength={100}
+                autoComplete="off"
                 disabled={isBusy}
                 onChange={(event) => {
                   setDraft((current) => ({

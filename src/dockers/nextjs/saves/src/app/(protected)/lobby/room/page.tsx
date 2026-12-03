@@ -307,7 +307,6 @@ function LobbyChat({ chatRoomId }: { chatRoomId: string }) {
   const [chatError, setChatError] = useState("");
   const messagesRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const emojiPanelRef = useRef<HTMLDivElement>(null);
   const fetchedUserIds = useRef(new Set<string>());
 
   const addMessage = useCallback((message: LobbyChatMessage) => {
@@ -440,42 +439,6 @@ function LobbyChat({ chatRoomId }: { chatRoomId: string }) {
     messagesRef.current.scrollTop = messagesRef.current.scrollHeight;
   }, [messages]);
 
-  useEffect(() => {
-    if (!showEmojis) return;
-
-    function handlePointerDown(event: PointerEvent) {
-      if (!emojiPanelRef.current?.contains(event.target as Node)) {
-        setShowEmojis(false);
-      }
-    }
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setShowEmojis(false);
-        inputRef.current?.focus();
-      }
-    }
-
-    document.addEventListener("pointerdown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [showEmojis]);
-
-  function insertEmoji(emoji: string) {
-    const input = inputRef.current;
-    const cursor = input?.selectionStart ?? messageText.length;
-    const nextText = `${messageText.slice(0, cursor)}${emoji}${messageText.slice(cursor)}`;
-    setMessageText(nextText);
-
-    requestAnimationFrame(() => {
-      inputRef.current?.focus();
-      inputRef.current?.setSelectionRange(cursor + emoji.length, cursor + emoji.length);
-    });
-  }
-
   function handleSend(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const content = messageText.trim();
@@ -560,7 +523,7 @@ function LobbyChat({ chatRoomId }: { chatRoomId: string }) {
           placeholder={isConnected ? t("messageEveryoneInRoom") : t("connecting")}
           className="min-w-0 flex-1 rounded-md border border-white/15 bg-black/40 px-3 py-2 text-sm text-white placeholder:text-neutral-500 focus-visible:outline-2 focus-visible:outline-amber-300 disabled:opacity-50"
         />
-        <div ref={emojiPanelRef} className="relative">
+        <div className="relative">
           <button
             type="button"
             aria-label={t("chooseEmoji")}
