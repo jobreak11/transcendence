@@ -54,7 +54,7 @@ This project has used artificial intelligence to assist the process in categorie
 
 
 ### Database Schema
-<img src="Transcendence Poker Database.svg" alt="Schema Diagram">
+<img src="./documentation/materials/Transcendence Poker Database.svg" alt="Schema Diagram">
 
 ## Modules
 | Category | Module | Type | Pts |
