@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMainSocket } from "../../(protected)/_context/useMainSocket";
@@ -37,6 +38,59 @@ type RankedMatchPageItem = {
 };
 
 type Translator = ReturnType<typeof useTranslations>;
+
+type RankBadge = {
+  name: string;
+  division: number | null;
+  gem: string;
+  frame: string;
+};
+
+const RANK_TIERS = [
+  { name: "Rookie", start: 0, pointsPerDivision: 100, frameShape: "Circle" },
+  { name: "Amateur", start: 500, pointsPerDivision: 100, frameShape: "Circle" },
+  { name: "Intermediate", start: 1000, pointsPerDivision: 100, frameShape: "Circle" },
+  { name: "Professional", start: 1500, pointsPerDivision: 100, frameShape: "Square" },
+  { name: "Advanced", start: 2000, pointsPerDivision: 100, frameShape: "Square" },
+  { name: "Elite", start: 2500, pointsPerDivision: 200, frameShape: "Octagon" },
+  { name: "Master", start: 3500, pointsPerDivision: 200, frameShape: "Octagon" },
+] as const;
+
+function getRankBadge(rankPoint: number): RankBadge {
+  const tier = [...RANK_TIERS].reverse().find(({ start }) => rankPoint >= start);
+  if (!tier) {
+    return {
+      name: "Rookie",
+      division: 1,
+      gem: "rankRookie.svg",
+      frame: "rankFrameCircle5.svg",
+    };
+  }
+
+  const division = Math.min(
+    5,
+    Math.floor((rankPoint - tier.start) / tier.pointsPerDivision) + 1,
+  );
+  const frameNumber = tier.frameShape === "Octagon"
+    ? 4 - Math.ceil(division / 2)
+    : 6 - division;
+
+  return {
+    name: tier.name,
+    division,
+    gem: `rank${tier.name}.svg`,
+    frame: `rankFrame${tier.frameShape}${frameNumber}.svg`,
+  };
+}
+
+function getTranscendBadge(): RankBadge {
+  return {
+    name: "Transcend",
+    division: null,
+    gem: "rankTranscended.svg",
+    frame: "rankFrameTranscended.svg",
+  };
+}
 
 function isGameStatistics(value: unknown): value is GameStatistics {
   return typeof value === "object"
@@ -136,9 +190,12 @@ async function fetchRankIndex(t: Translator): Promise<number> {
 }
 
 async function fetchTopRankings(t: Translator): Promise<string[]> {
-  const response = await fetch("/api/game/statistics?limit=10&offset=0", {
-    cache: "no-store",
-  });
+  const response = await fetch(
+    "/api/game/statistics?limit=10&offset=0&orderByRank=true",
+    {
+      cache: "no-store",
+    },
+  );
   if (!response.ok) {
     throw new Error(
       t("lobby.couldNotLoadTopRankingsWithStatus", {
@@ -159,6 +216,7 @@ async function fetchTopRankings(t: Translator): Promise<string[]> {
 async function fetchRankedStreaks(t: Translator): Promise<{
   winstreak: number;
   highestStreak: number;
+  hasRankedMatches: boolean;
 }> {
   const matches: RankedMatchResult[] = [];
   let offset = 0;
@@ -212,7 +270,7 @@ async function fetchRankedStreaks(t: Translator): Promise<{
     winstreak += 1;
   }
 
-  return { winstreak, highestStreak };
+  return { winstreak, highestStreak, hasRankedMatches: matches.length > 0 };
 }
 
 function isMatchFoundEvent(
@@ -257,6 +315,11 @@ export default function RankedMode() {
   const [rankPosition, setRankPosition] = useState<number | null | "unrank">(null);
   const [topRankings, setTopRankings] = useState<string[]>([]);
   const [topRankingError, setTopRankingError] = useState("");
+  const rankBadge = rankPoint === null
+    ? null
+    : rankPoint >= 4500
+      ? getTranscendBadge()
+      : getRankBadge(rankPoint);
 
   useEffect(() => {
     let active = true;
@@ -266,18 +329,26 @@ export default function RankedMode() {
       try {
         const points = await fetchRankPoint(t);
         if (!active) return;
-        setRankPoint(points);
 
         if (points === null) {
+          setRankPoint(null);
           setWinstreak(0);
           setHighestStreak(0);
           setRankPosition("unrank");
         } else {
-          hasStatistics = true;
           const streaks = await fetchRankedStreaks(t);
           if (!active) return;
-          setWinstreak(streaks.winstreak);
-          setHighestStreak(streaks.highestStreak);
+          if (streaks.hasRankedMatches) {
+            hasStatistics = true;
+            setRankPoint(points);
+            setWinstreak(streaks.winstreak);
+            setHighestStreak(streaks.highestStreak);
+          } else {
+            setRankPoint(null);
+            setWinstreak(0);
+            setHighestStreak(0);
+            setRankPosition("unrank");
+          }
         }
       } catch (error: unknown) {
         if (!active) return;
@@ -475,6 +546,31 @@ export default function RankedMode() {
               t("lobby.rankMode")
             }
           </h1>
+
+          {rankBadge && (
+            <div className="mb-2 flex justify-center">
+              <span
+                className="relative block size-24"
+                role="img"
+                aria-label={`${rankBadge.name}${rankBadge.division === null ? "" : ` ${rankBadge.division}`}`}
+              >
+                <Image
+                  src={`/img/Gems/${rankBadge.gem}`}
+                  alt=""
+                  width={96}
+                  height={96}
+                  className="absolute inset-0 size-full"
+                />
+                <Image
+                  src={`/img/Frames/${rankBadge.frame}`}
+                  alt=""
+                  width={96}
+                  height={96}
+                  className="absolute inset-0 size-full"
+                />
+              </span>
+            </div>
+          )}
 
           <table className="mx-auto w-[min(50%,680px)] border-spacing-x-4 border-spacing-y-2.5 max-[800px]:w-full">
             <tbody>
