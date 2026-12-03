@@ -8,6 +8,8 @@ import React, { useState, useEffect, useCallback } from "react";
 
 export type UserRole = "ADMIN" | "DEVELOPER" | "EDITOR" | "USER";
 
+export type UserTargetMode = "userId" | "tagId" | "email";
+
 export interface UserProfileBase {
   displayName: string | null;
   avatarUrl: string | null;
@@ -103,11 +105,14 @@ export default function SysAdminTitleManagementPage() {
     description: "",
   });
 
+  // Updated for OpenAPI: /title/give and /title/revoke accept userId, tagId, or email + required titleId
   const [assignForm, setAssignForm] = useState<{
-    userId: string;
+    targetMode: UserTargetMode;
+    targetValue: string;
     titleId: string;
   }>({
-    userId: "",
+    targetMode: "userId",
+    targetValue: "",
     titleId: "",
   });
 
@@ -158,13 +163,11 @@ export default function SysAdminTitleManagementPage() {
         method: "GET",
         headers: getHeaders(),
       });
-
       if (!res.ok) {
         setCurrentUser(null);
         setLoading(false);
         return null;
       }
-
       const profileData: GetUserProfileDto = await res.json();
       setCurrentUser(profileData);
       return profileData;
@@ -420,6 +423,7 @@ export default function SysAdminTitleManagementPage() {
   };
 
   // 6. Give or Revoke User Title (POST /title/give OR DELETE /title/revoke) - Allowed: ADMIN, DEVELOPER
+  // Query parameters: userId (optional), tagId (optional), email (optional), titleId (required)
   const handleAssignUserTitle = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!assignModal || !canGiveOrRevoke) {
@@ -427,17 +431,28 @@ export default function SysAdminTitleManagementPage() {
       return;
     }
 
-    const userId = assignForm.userId.trim();
+    const { targetMode } = assignForm;
+    const targetValue = assignForm.targetValue.trim();
     const titleId = assignForm.titleId.trim();
 
-    if (!userId || !titleId) {
-      showToast("error", "Both User ID and Title ID are required.");
+    const targetLabel =
+      targetMode === "userId"
+        ? "User ID"
+        : targetMode === "tagId"
+        ? "Tag ID"
+        : "Email";
+
+    if (!targetValue || !titleId) {
+      showToast("error", `Both ${targetLabel} and Title ID are required.`);
       return;
     }
 
     setSubmitting(true);
     try {
-      const params = new URLSearchParams({ userId, titleId });
+      const params = new URLSearchParams({
+        [targetMode]: targetValue,
+        titleId,
+      });
       const isGive = assignModal.mode === "give";
       const endpoint = isGive ? "/api/title/give" : "/api/title/revoke";
 
@@ -461,11 +476,18 @@ export default function SysAdminTitleManagementPage() {
           `Granted title (${result.titleId}) to user ${result.userId}.`
         );
       } else {
-        showToast("success", `Revoked title (${titleId}) from user ${userId}.`);
+        showToast(
+          "success",
+          `Revoked title (${titleId}) from user (${targetMode}: ${targetValue}).`
+        );
       }
 
       setAssignModal(null);
-      setAssignForm({ userId: "", titleId: "" });
+      setAssignForm({
+        targetMode: "userId",
+        targetValue: "",
+        titleId: "",
+      });
       fetchTitles();
     } catch {
       showToast("error", `Failed to ${assignModal.mode} title.`);
@@ -491,7 +513,8 @@ export default function SysAdminTitleManagementPage() {
     if (!canGiveOrRevoke) return;
     setAssignModal({ mode, title });
     setAssignForm({
-      userId: "",
+      targetMode: "userId",
+      targetValue: "",
       titleId: title ? title.id : titles[0]?.id || "",
     });
   };
@@ -593,7 +616,6 @@ export default function SysAdminTitleManagementPage() {
                 </button>
               </>
             )}
-
             {canCreateOrEdit && (
               <button
                 onClick={() => setIsCreateModalOpen(true)}
@@ -651,7 +673,6 @@ export default function SysAdminTitleManagementPage() {
                 Mutually exclusive query params
               </span>
             </div>
-
             <form
               onSubmit={handleTitleLookup}
               className="flex flex-col sm:flex-row gap-2"
@@ -666,7 +687,6 @@ export default function SysAdminTitleManagementPage() {
                 <option value="titleName">By Name (?titleName=)</option>
                 <option value="titleId">By Title ID (?titleId=)</option>
               </select>
-
               <input
                 type="text"
                 value={lookupQuery}
@@ -678,7 +698,6 @@ export default function SysAdminTitleManagementPage() {
                 }
                 className="flex-1 px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
               />
-
               <button
                 type="submit"
                 disabled={lookupLoading}
@@ -713,7 +732,6 @@ export default function SysAdminTitleManagementPage() {
                 placeholder="Filter catalog..."
                 className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
               />
-
               <label className="text-xs text-slate-400">Limit:</label>
               <select
                 value={limit}
@@ -728,7 +746,6 @@ export default function SysAdminTitleManagementPage() {
                 <option value={25}>25</option>
                 <option value={50}>50</option>
               </select>
-
               <button
                 onClick={() => fetchTitles()}
                 className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs border border-slate-700"
@@ -749,7 +766,6 @@ export default function SysAdminTitleManagementPage() {
                   <th className="py-3.5 px-6 text-right">Actions</th>
                 </tr>
               </thead>
-
               <tbody className="divide-y divide-slate-800/60 text-sm">
                 {loading ? (
                   <tr>
@@ -766,7 +782,6 @@ export default function SysAdminTitleManagementPage() {
                 ) : (
                   paginatedTitles.map((title) => {
                     const unlocked = isUnlockedByMe(title.id);
-
                     return (
                       <tr
                         key={title.id}
@@ -842,7 +857,6 @@ export default function SysAdminTitleManagementPage() {
                                 </button>
                               </>
                             )}
-
                             <button
                               onClick={() =>
                                 handleTitleLookup(
@@ -855,7 +869,6 @@ export default function SysAdminTitleManagementPage() {
                             >
                               Inspect
                             </button>
-
                             {canCreateOrEdit && (
                               <button
                                 onClick={() => openEditModal(title)}
@@ -864,7 +877,6 @@ export default function SysAdminTitleManagementPage() {
                                 Edit
                               </button>
                             )}
-
                             {canDelete && (
                               <button
                                 onClick={() => setTitleToDelete(title)}
@@ -894,7 +906,6 @@ export default function SysAdminTitleManagementPage() {
               of <span className="text-white font-medium">{totalCount}</span>{" "}
               titles
             </div>
-
             <div className="flex items-center gap-2">
               <button
                 disabled={offset === 0}
@@ -941,7 +952,6 @@ export default function SysAdminTitleManagementPage() {
                 ✕
               </button>
             </div>
-
             <form onSubmit={handleCreateTitle} className="space-y-4">
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1">
@@ -958,7 +968,6 @@ export default function SysAdminTitleManagementPage() {
                   className="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:outline-none focus:border-indigo-500"
                 />
               </div>
-
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1">
                   Description <span className="text-slate-500">(optional)</span>
@@ -976,7 +985,6 @@ export default function SysAdminTitleManagementPage() {
                   className="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:outline-none focus:border-indigo-500"
                 />
               </div>
-
               <div className="pt-2 flex items-center justify-end gap-3">
                 <button
                   type="button"
@@ -1019,7 +1027,6 @@ export default function SysAdminTitleManagementPage() {
                 ✕
               </button>
             </div>
-
             <form onSubmit={handleUpdateTitle} className="space-y-4">
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1">
@@ -1035,7 +1042,6 @@ export default function SysAdminTitleManagementPage() {
                   className="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:outline-none focus:border-indigo-500"
                 />
               </div>
-
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1">
                   Description <span className="text-slate-500">(optional)</span>
@@ -1049,7 +1055,6 @@ export default function SysAdminTitleManagementPage() {
                   className="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:outline-none focus:border-indigo-500"
                 />
               </div>
-
               <div className="pt-2 flex items-center justify-end gap-3">
                 <button
                   type="button"
@@ -1074,6 +1079,7 @@ export default function SysAdminTitleManagementPage() {
       {/* ==========================================
           MODAL 3: Give / Revoke User Title
           (POST /title/give | DELETE /title/revoke)
+          Query: userId | tagId | email (optional) + titleId (required)
           Allowed: ADMIN, DEVELOPER
           ========================================== */}
       {assignModal && canGiveOrRevoke && (
@@ -1088,8 +1094,8 @@ export default function SysAdminTitleManagementPage() {
                 </h3>
                 <p className="text-xs text-slate-400 font-mono">
                   {assignModal.mode === "give"
-                    ? "POST /title/give?userId=...&titleId=..."
-                    : "DELETE /title/revoke?userId=...&titleId=..."}
+                    ? `POST /title/give?${assignForm.targetMode}=...&titleId=...`
+                    : `DELETE /title/revoke?${assignForm.targetMode}=...&titleId=...`}
                 </p>
               </div>
               <button
@@ -1099,27 +1105,78 @@ export default function SysAdminTitleManagementPage() {
                 ✕
               </button>
             </div>
-
             <form onSubmit={handleAssignUserTitle} className="space-y-4">
+              {/* Target Identifier Mode Selector */}
+              <div>
+                <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                  Identify Target User By
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {(
+                    [
+                      { key: "userId", label: "User ID" },
+                      { key: "tagId", label: "Tag ID" },
+                      { key: "email", label: "Email" },
+                    ] as { key: UserTargetMode; label: string }[]
+                  ).map((item) => (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() =>
+                        setAssignForm({
+                          ...assignForm,
+                          targetMode: item.key,
+                          targetValue: "",
+                        })
+                      }
+                      className={`py-1.5 px-2.5 rounded-lg text-xs font-medium border transition ${
+                        assignForm.targetMode === item.key
+                          ? "bg-indigo-600/20 border-indigo-500 text-indigo-300"
+                          : "bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200"
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Target User Input */}
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1">
-                  Target User ID <span className="text-rose-400">*</span>
+                  {assignForm.targetMode === "userId"
+                    ? "Target User ID (?userId=)"
+                    : assignForm.targetMode === "tagId"
+                    ? "Target User Tag ID (?tagId=)"
+                    : "Target User Email (?email=)"}{" "}
+                  <span className="text-rose-400">*</span>
                 </label>
                 <input
-                  type="text"
+                  type={assignForm.targetMode === "email" ? "email" : "text"}
                   required
-                  value={assignForm.userId}
+                  value={assignForm.targetValue}
                   onChange={(e) =>
-                    setAssignForm({ ...assignForm, userId: e.target.value })
+                    setAssignForm({
+                      ...assignForm,
+                      targetValue: e.target.value,
+                    })
                   }
-                  placeholder="01a105d0-bf8f-758a-a1ab-cf9098fded20"
+                  placeholder={
+                    assignForm.targetMode === "userId"
+                      ? "01a105d0-bf8f-758a-a1ab-cf9098fded20"
+                      : assignForm.targetMode === "tagId"
+                      ? "YYMMDD_0000"
+                      : "user@example.com"
+                  }
                   className="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white font-mono focus:outline-none focus:border-indigo-500"
                 />
               </div>
 
+              {/* Target Title Selector */}
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1">
-                  Select Title <span className="text-rose-400">*</span>
+                  Select Title (?titleId=){" "}
+                  <span className="text-rose-400">*</span>
                 </label>
                 {titles.length > 0 ? (
                   <select
@@ -1196,7 +1253,6 @@ export default function SysAdminTitleManagementPage() {
               </span>{" "}
               (<code className="text-indigo-300">{titleToDelete.id}</code>)?
             </p>
-
             <div className="mt-6 flex items-center justify-end gap-3">
               <button
                 type="button"
@@ -1301,7 +1357,6 @@ export default function SysAdminTitleManagementPage() {
                     </button>
                   </>
                 )}
-
                 {canCreateOrEdit && (
                   <button
                     onClick={() => openEditModal(inspectedTitle)}
@@ -1312,7 +1367,6 @@ export default function SysAdminTitleManagementPage() {
                     Edit Details
                   </button>
                 )}
-
                 {canDelete && (
                   <button
                     onClick={() => setTitleToDelete(inspectedTitle)}

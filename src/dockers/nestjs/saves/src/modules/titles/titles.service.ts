@@ -302,10 +302,11 @@ export class TitlesService {
           titleId: titleId,
           userId: userId,
         })
+        .onConflictDoNothing()
         .returning();
 
       if (!res) {
-        throw new InternalServerErrorException("Inserting failed");
+        throw new ConflictException("already have the title");
       }
 
       return res;

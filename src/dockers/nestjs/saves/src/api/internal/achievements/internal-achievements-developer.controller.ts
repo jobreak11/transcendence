@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Logger, ParseIntPipe, ParseUUIDPipe, Patch, Post, Query, Req, UseFilters, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Delete, Get, Logger, ParseIntPipe, ParseUUIDPipe, Patch, Post, Query, Req, UseFilters, UseGuards } from "@nestjs/common";
 import { IpThrottlerGuard } from "../../../modules/auth/guards/ip-throttler/ip-throttler.guard.js";
 import { JwtAuthGuard } from "../../../modules/auth/guards/jwt-auth/jwt-auth.guard.js";
 import { RolesGuard } from "../../../modules/auth/guards/roles/roles.guard.js";
@@ -13,6 +13,8 @@ import { InternalAchievementsService } from "./internal-achievements.service.js"
 import { achievementsUpdateSchema, AchievementUpdateDto } from "../../../modules/achievements/database/dtos/achievement-update.dto.js";
 import { ZodQueryValidationPipe } from "../../../pipes/ZodQueryValidationPipe.js";
 import { QueryLimitOffsetDto, zodQueryLimitOffsetSchema } from "../../../zod-schemas/zod-query-limit-offset.schema.js";
+import { QueryGiveAchievementDto , zodQueryGiveAchievementSchema } from "./dtos/query-give-acheivement.dto.js";
+import { UserService } from "../../../modules/user/user.service.js";
 
 @ApiTags('Achievements')
 @Controller('achievements/dev')
@@ -23,7 +25,8 @@ export class InternalAchievementsDeveloperController {
     private readonly logger = new Logger(InternalAchievementsDeveloperController.name);
 
     constructor(
-        private readonly internalAchievementsService: InternalAchievementsService
+        private readonly internalAchievementsService: InternalAchievementsService,
+        private readonly userService: UserService
     ) {
 
     }
@@ -74,13 +77,31 @@ export class InternalAchievementsDeveloperController {
     })
     @Roles(Role.ADMIN, Role.DEVELOPER)
     @Post('give')
-    giveUserAchievement(
+    async giveUserAchievement(
         @Req() req: any,
-        @Query('userId', ParseUUIDPipe) userId: string,
-        @Query('achievementId', ParseUUIDPipe) achievementId: string
+        @Query(new ZodQueryValidationPipe(zodQueryGiveAchievementSchema)) query: QueryGiveAchievementDto,
     ) {
 
-        return this.internalAchievementsService.giveUserAchievement(userId, achievementId);
+        if (query.email) {
+
+            const foundUser = await this.userService.findByEmail(query.email);
+
+            return this.internalAchievementsService.giveUserAchievement(foundUser.id, query.achievementId);
+        }
+        else if (query.tagId) {
+
+            const foundUser = await this.userService.findByTagId(query.tagId);
+
+            return this.internalAchievementsService.giveUserAchievement(foundUser.id, query.achievementId);
+        }
+        else if (query.userId) {
+            return this.internalAchievementsService.giveUserAchievement(query.userId, query.achievementId);
+
+        }
+        else {
+            throw new BadRequestException("must have target user Id");
+        }
+
     }
 
     @ApiOperation({
@@ -88,13 +109,31 @@ export class InternalAchievementsDeveloperController {
     })
     @Roles(Role.ADMIN, Role.DEVELOPER)
     @Delete('revoke')
-    revokeUserAchievement(
+    async revokeUserAchievement(
         @Req() req: any,
-        @Query('userId', ParseUUIDPipe) userId: string,
-        @Query('achievementId', ParseUUIDPipe) achievementId: string
+        @Query(new ZodQueryValidationPipe(zodQueryGiveAchievementSchema)) query: QueryGiveAchievementDto
     ) {
 
-        return this.internalAchievementsService.revokeUserAchievement(userId, achievementId);
+        if (query.email) {
+
+            const foundUser = await this.userService.findByEmail(query.email);
+
+            return this.internalAchievementsService.revokeUserAchievement(foundUser.id, query.achievementId);
+        }
+        else if (query.tagId) {
+
+            const foundUser = await this.userService.findByTagId(query.tagId);
+
+            return this.internalAchievementsService.revokeUserAchievement(foundUser.id, query.achievementId);
+        }
+        else if (query.userId) {
+            return this.internalAchievementsService.revokeUserAchievement(query.userId, query.achievementId);
+
+        }
+        else {
+            throw new BadRequestException("must have target user Id");
+        }
+
     }
 
     @ApiOperation({

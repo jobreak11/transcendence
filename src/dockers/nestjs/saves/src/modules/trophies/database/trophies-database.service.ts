@@ -1,4 +1,4 @@
-import { HttpStatus, Inject, Injectable, Logger } from "@nestjs/common";
+import { ConflictException, HttpStatus, Inject, Injectable, Logger } from "@nestjs/common";
 import { DRIZZLE } from "../../../infrastructure/drizzle/drizzle.module.js";
 import { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { dbSchema } from "../../../infrastructure/drizzle/schema/schema.js";
@@ -218,15 +218,11 @@ export class TrophiesDatabaseService {
                     trophyId: trophyId,
                     userId: userId,
                 })
+                .onConflictDoNothing()
                 .returning()
             
             if (!result) {
-                throw logError(
-                    this.logger,
-                    "error from giveUserTrophy()",
-                    "unkown error but result is not found",
-                    HttpStatus.INTERNAL_SERVER_ERROR
-                );
+                throw new ConflictException("user already have trophy")
             }
             return result;
         }

@@ -13,12 +13,22 @@ export const zodQueryAnySchema = z
   .refine(
     (data) => {
       // Count how many fields are actually provided (not undefined)
-      const providedFieldsCount = Object.values(data).filter(
-        (val) => val !== undefined,
-      ).length;
+
+      let count: number = 0;
+
+      if (data.email) {
+        count += 1;
+      }
+      if (data.tagId) {
+        count += 1;
+      }
+
+      if (data.userId) {
+        count += 1;
+      }
 
       // Allow 0 or 1 field only
-      return providedFieldsCount <= 1;
+      return count <= 1;
     },
     {
       message:

@@ -75,6 +75,8 @@ export interface UserTrophyDto {
   unlockedAt: string;
 }
 
+export type UserIdentifierType = "userId" | "tagId" | "email";
+
 // ==========================================
 // Role Permission Helpers
 // ==========================================
@@ -156,8 +158,14 @@ export default function SysAdminTrophyManagementPage() {
   });
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [targetUserIdInput, setTargetUserIdInput] = useState<string>("");
+
+  // Give / Revoke Form States (supports userId, tagId, or email + required trophyId)
+  const [targetIdentifierType, setTargetIdentifierType] =
+    useState<UserIdentifierType>("userId");
+  const [targetUserIdentifierInput, setTargetUserIdentifierInput] =
+    useState<string>("");
   const [targetTrophyIdInput, setTargetTrophyIdInput] = useState<string>("");
+
   const [submitting, setSubmitting] = useState<boolean>(false);
 
   // Notification Toast State
@@ -180,7 +188,6 @@ export default function SysAdminTrophyManagementPage() {
   // ==========================================
   // 0. Check User Profile & Role First (GET /api/user/profile)
   // ==========================================
-
   useEffect(() => {
     let isMounted = true;
 
@@ -505,47 +512,58 @@ export default function SysAdminTrophyManagementPage() {
     }
   };
 
-  // 7. Give or Revoke User Trophy
-  // Give: POST /api/trophies/dev/give?targetUserId=...&targetTrophyId=...
-  // Revoke: DELETE /api/trophies/dev/revoke?userId=...&trophyId=...
+  // 7. Give or Revoke User Trophy (Updated to new OpenAPI query schema)
+  // Give: POST /api/trophies/dev/give?trophyId=...&(userId|tagId|email)=...
+  // Revoke: DELETE /api/trophies/dev/revoke?trophyId=...&(userId|tagId|email)=...
   // Allowed ONLY for: ADMIN, DEVELOPER
   const handleGrantOrRevoke = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!canGiveRevokeDelete || !grantRevokeModal) return;
 
-    const uid = targetUserIdInput.trim();
+    const identifierValue = targetUserIdentifierInput.trim();
     const tid = (grantRevokeModal.trophy?.id || targetTrophyIdInput).trim();
 
-    if (!uid || !tid) {
-      showToast("error", "Both User ID and Trophy ID are required.");
+    if (!identifierValue || !tid) {
+      showToast(
+        "error",
+        `Both Target User (${targetIdentifierType}) and Trophy ID are required.`
+      );
       return;
     }
 
     setSubmitting(true);
     try {
+      const params = new URLSearchParams({
+        [targetIdentifierType]: identifierValue,
+        trophyId: tid,
+      });
+
       if (grantRevokeModal.mode === "give") {
-        const params = new URLSearchParams({
-          targetUserId: uid,
-          targetTrophyId: tid,
-        });
         const res = await fetch(`/api/trophies/dev/give?${params.toString()}`, {
           method: "POST",
+          headers: getHeaders(),
         });
 
         if (!res.ok) {
           showToast("error", `Failed to give trophy (HTTP ${res.status})`);
           return;
         }
-        showToast("success", `Trophy granted to user ${uid}.`);
+
+        const result: NewUserTrophyDto = await res.json();
+        showToast(
+          "success",
+          `Trophy granted to user ${result.userId || identifierValue}.`
+        );
+
+        if (userSearchId.trim() && userSearchId.trim() === result.userId) {
+          handleUserTrophiesLookup(undefined, result.userId);
+        }
       } else {
-        const params = new URLSearchParams({
-          userId: uid,
-          trophyId: tid,
-        });
         const res = await fetch(
           `/api/trophies/dev/revoke?${params.toString()}`,
           {
             method: "DELETE",
+            headers: getHeaders(),
           }
         );
 
@@ -553,11 +571,20 @@ export default function SysAdminTrophyManagementPage() {
           showToast("error", `Failed to revoke trophy (HTTP ${res.status})`);
           return;
         }
-        showToast("success", `Trophy revoked from user ${uid}.`);
+
+        const result: UserTrophyDto = await res.json();
+        showToast(
+          "success",
+          `Trophy revoked from user ${result.userId || identifierValue}.`
+        );
+
+        if (userSearchId.trim() && userSearchId.trim() === result.userId) {
+          handleUserTrophiesLookup(undefined, result.userId);
+        }
       }
 
       setGrantRevokeModal(null);
-      setTargetUserIdInput("");
+      setTargetUserIdentifierInput("");
       setTargetTrophyIdInput("");
     } catch {
       showToast("error", `Failed to ${grantRevokeModal.mode} trophy.`);
@@ -610,10 +637,18 @@ export default function SysAdminTrophyManagementPage() {
     });
   };
 
-  const openGrantModal = (mode: "give" | "revoke", trophy?: TrophyDto) => {
+  const openGrantModal = (
+    mode: "give" | "revoke",
+    trophy?: TrophyDto,
+    prefillUserId?: string
+  ) => {
     if (!canGiveRevokeDelete) return;
     setGrantRevokeModal({ mode, trophy });
     setTargetTrophyIdInput(trophy?.id || "");
+    if (prefillUserId) {
+      setTargetIdentifierType("userId");
+      setTargetUserIdentifierInput(prefillUserId);
+    }
   };
 
   const currentPage = Math.floor(offset / limit) + 1;
@@ -640,10 +675,11 @@ export default function SysAdminTrophyManagementPage() {
           <div className="text-2xl">🔒</div>
           <h1 className="text-lg font-bold text-white">Access Restricted</h1>
           <p className="text-xs text-slate-400">
-            You must have an <span className="text-slate-200 font-semibold">ADMIN</span>,{" "}
+            You must have an{" "}
+            <span className="text-slate-200 font-semibold">ADMIN</span>,{" "}
             <span className="text-slate-200 font-semibold">DEVELOPER</span>, or{" "}
-            <span className="text-slate-200 font-semibold">EDITOR</span> role to view
-            the SysAdmin Trophy Management console.
+            <span className="text-slate-200 font-semibold">EDITOR</span> role to
+            view the SysAdmin Trophy Management console.
           </p>
         </div>
       </div>
@@ -740,7 +776,8 @@ export default function SysAdminTrophyManagementPage() {
               </span>
               <div className="mt-2 flex flex-col gap-1 text-xs">
                 <span className="text-emerald-400 font-semibold">
-                  {trophies.filter((t) => Boolean(t.imageUrl)).length} With Image
+                  {trophies.filter((t) => Boolean(t.imageUrl)).length} With
+                  Image
                 </span>
                 <span className="text-slate-400 font-semibold">
                   {trophies.filter((t) => !t.imageUrl).length} No Image
@@ -829,7 +866,6 @@ export default function SysAdminTrophyManagementPage() {
                 <option value={25}>25</option>
                 <option value={50}>50</option>
               </select>
-
               <button
                 onClick={fetchTrophiesAndCount}
                 className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs border border-slate-700"
@@ -969,6 +1005,12 @@ export default function SysAdminTrophyManagementPage() {
                                 className="px-2.5 py-1 rounded-lg text-xs font-medium bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/20 transition"
                               >
                                 Give
+                              </button>
+                              <button
+                                onClick={() => openGrantModal("revoke", trophy)}
+                                className="px-2.5 py-1 rounded-lg text-xs font-medium bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/20 transition"
+                              >
+                                Revoke
                               </button>
                               <button
                                 onClick={() => setTrophyToDelete(trophy)}
@@ -1271,6 +1313,7 @@ export default function SysAdminTrophyManagementPage() {
       {/* ==========================================
           MODAL 4: Give / Revoke Trophy
           (POST /api/trophies/dev/give | DELETE /api/trophies/dev/revoke)
+          Query params: userId? | tagId? | email? & trophyId (required)
           Allowed ONLY for: ADMIN, DEVELOPER
           ========================================== */}
       {canGiveRevokeDelete && grantRevokeModal && (
@@ -1285,8 +1328,8 @@ export default function SysAdminTrophyManagementPage() {
                 </h3>
                 <p className="text-xs text-slate-400 font-mono">
                   {grantRevokeModal.mode === "give"
-                    ? "POST /api/trophies/dev/give?targetUserId=...&targetTrophyId=..."
-                    : "DELETE /api/trophies/dev/revoke?userId=...&trophyId=..."}
+                    ? `POST /api/trophies/dev/give?${targetIdentifierType}=...&trophyId=...`
+                    : `DELETE /api/trophies/dev/revoke?${targetIdentifierType}=...&trophyId=...`}
                 </p>
               </div>
               <button
@@ -1300,28 +1343,69 @@ export default function SysAdminTrophyManagementPage() {
             <form onSubmit={handleGrantOrRevoke} className="space-y-4">
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1">
-                  Target User UUID <span className="text-rose-400">*</span>
+                  Identify Target User By
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {(["userId", "tagId", "email"] as UserIdentifierType[]).map(
+                    (type) => (
+                      <button
+                        key={type}
+                        type="button"
+                        onClick={() => setTargetIdentifierType(type)}
+                        className={`py-1.5 px-3 rounded-xl text-xs font-semibold border transition ${
+                          targetIdentifierType === type
+                            ? "bg-indigo-600/20 border-indigo-500 text-indigo-300"
+                            : "bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200"
+                        }`}
+                      >
+                        {type === "userId"
+                          ? "User UUID"
+                          : type === "tagId"
+                          ? "Tag ID"
+                          : "Email"}
+                      </button>
+                    )
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-300 mb-1">
+                  Target User{" "}
+                  {targetIdentifierType === "userId"
+                    ? "UUID (userId)"
+                    : targetIdentifierType === "tagId"
+                    ? "Tag ID (tagId)"
+                    : "Email (email)"}{" "}
+                  <span className="text-rose-400">*</span>
                 </label>
                 <input
-                  type="text"
+                  type={targetIdentifierType === "email" ? "email" : "text"}
                   required
-                  value={targetUserIdInput}
-                  onChange={(e) => setTargetUserIdInput(e.target.value)}
-                  placeholder="01a220a2-f760-72cf-a319-..."
+                  value={targetUserIdentifierInput}
+                  onChange={(e) => setTargetUserIdentifierInput(e.target.value)}
+                  placeholder={
+                    targetIdentifierType === "userId"
+                      ? "01a23b01-33c5-7540-8605-..."
+                      : targetIdentifierType === "tagId"
+                      ? "YYMMDD_0000"
+                      : "user@example.com"
+                  }
                   className="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white font-mono focus:outline-none focus:border-indigo-500"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1">
-                  Target Trophy UUID <span className="text-rose-400">*</span>
+                  Target Trophy UUID (trophyId){" "}
+                  <span className="text-rose-400">*</span>
                 </label>
                 <input
                   type="text"
                   required
                   value={targetTrophyIdInput}
                   onChange={(e) => setTargetTrophyIdInput(e.target.value)}
-                  placeholder="01a220a2-f761-73cb-9922-..."
+                  placeholder="01a23b01-33c6-75cc-9ac2-..."
                   className="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white font-mono focus:outline-none focus:border-indigo-500"
                 />
                 {grantRevokeModal.trophy && (
@@ -1378,7 +1462,6 @@ export default function SysAdminTrophyManagementPage() {
               </span>
               ?
             </p>
-
             <div className="mt-6 flex items-center justify-end gap-3">
               <button
                 type="button"
@@ -1448,6 +1531,7 @@ export default function SysAdminTrophyManagementPage() {
                     </p>
                   </div>
                 </div>
+
                 {inspectedTrophy.description && (
                   <p className="mt-4 text-xs text-slate-300 bg-black/30 p-3 rounded-xl border border-white/5">
                     {inspectedTrophy.description}
@@ -1568,12 +1652,11 @@ export default function SysAdminTrophyManagementPage() {
                         <button
                           onClick={() => {
                             setIsUserTrophiesDrawerOpen(false);
-                            setGrantRevokeModal({
-                              mode: "revoke",
-                              trophy: item.trophy,
-                            });
-                            setTargetUserIdInput(userSearchId);
-                            setTargetTrophyIdInput(item.trophy.id);
+                            openGrantModal(
+                              "revoke",
+                              item.trophy,
+                              userSearchId.trim()
+                            );
                           }}
                           className="px-2.5 py-1 rounded-lg text-xs bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20"
                         >

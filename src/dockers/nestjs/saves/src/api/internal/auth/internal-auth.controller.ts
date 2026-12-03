@@ -20,6 +20,7 @@ import { UsersRedisService } from "../../../modules/user/redis/users-redis.servi
 import { IpThrottlerGuard } from "../../../modules/auth/guards/ip-throttler/ip-throttler.guard.js";
 import { InternalAuthService } from "./internal-auth.service.js";
 import { HttpAllExceptionsFilter } from "../../filters/HttpAllExceptionsFilter.js";
+import { byRoleHttp } from "../../../utility/by-role.helper.js";
 
 @Controller('auth')
 @UseFilters(HttpAllExceptionsFilter)
@@ -53,6 +54,10 @@ export class InternalAuthController {
     ip: {
       limit: THROTTLER_AUTH_ADMIN_CHECK_LIMIT,
       ttl: THROTTLER_AUTH_ADMIN_CHECK_TTL
+    },
+    user: {
+      ttl: 10000,
+      limit: byRoleHttp({ADMIN: 1000, DEVELOPER: 700, EDITOR: 500, USER: 1})
     }
   })
   @ApiOperation({

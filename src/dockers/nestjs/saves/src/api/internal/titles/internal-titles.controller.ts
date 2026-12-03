@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, ForbiddenException, Get, HttpCode, HttpStatus, Logger, ParseUUIDPipe, Patch, Post, Query, Req, UseFilters, UseGuards } from "@nestjs/common";
+import { BadGatewayException, BadRequestException, Body, Controller, Delete, ForbiddenException, Get, HttpCode, HttpStatus, Logger, ParseUUIDPipe, Patch, Post, Query, Req, UseFilters, UseGuards } from "@nestjs/common";
 import { ApiForbiddenResponse, ApiOkResponse, ApiOperation, ApiQuery } from "@nestjs/swagger";
 import { CreateNewTitleSchema, CreateNewTitleZodDto, GetUserTitleDto, TitleDto, UpdateTitleSchema, UpdateTitleZodDto } from "../../../modules/titles/title.dto.js";
 import { TitlesService } from "../../../modules/titles/titles.service.js";
@@ -13,6 +13,8 @@ import { UserThrottlerGuard } from "../../../modules/auth/guards/user-throttler/
 import { ZodQueryValidationPipe } from "../../../pipes/ZodQueryValidationPipe.js";
 import { zodQueryAnySchema } from "../../../zod-schemas/zod-query-any.schema.js";
 import { QueryTitleFindDto, zodQueryTitleFindSchema } from "./dto/query-title-find.dto.js";
+import { QueryGiveTitleDto, zodQueryGiveTitleSchema } from "./dto/query-give-title.dto.js";
+import { UserService } from "../../../modules/user/user.service.js";
 
 @Controller('title')
 @UseFilters(HttpAllExceptionsFilter)
@@ -21,6 +23,7 @@ export class InternalTitlesController {
   private readonly logger = new Logger(InternalTitlesController.name);
 
   constructor(
+    private readonly userService: UserService,
     private readonly titleService: TitlesService,
   ) {
   }
@@ -114,32 +117,35 @@ export class InternalTitlesController {
     summary: "giver user a title",
     description: "ADMIN, and DEVELOPER role"
   })
-  @ApiQuery({
-    name: "userId",
-    required: true,
-    type: String,
-    description: "the target User to give the title"
-  })
-  @ApiQuery({
-    name: "titleId",
-    required: true,
-    type: String,
-    description: "the title you want to giv to the target user"
-  })
   @Post('give')
   @HttpCode(HttpStatus.CREATED)
   @UseGuards(RolesGuard)
   @Roles(Role.ADMIN, Role.DEVELOPER)
-  giveUserTitle(
+  async giveUserTitle(
     @Req() req: any,
-    @Query('userId', ParseUUIDPipe) userId: string,
-    @Query('titleId', ParseUUIDPipe) titleId: string,
+    @Query(new ZodQueryValidationPipe(zodQueryGiveTitleSchema)) query: QueryGiveTitleDto,
   ) {
     
-    this.logger.debug("reach here");
+    this.logger.debug("REACHHHHHHHHHHHHHHHh");
 
+    if (query.email) {
+      const foundUser = await this.userService.findByEmail(query.email);
 
-    return this.titleService.giveUserTitle(userId, titleId);
+      return this.titleService.giveUserTitle(foundUser.id, query.titleId);
+    }
+    else if (query.tagId) {
+      const foundUser = await this.userService.findByTagId(query.tagId);
+
+      return this.titleService.giveUserTitle(foundUser.id, query.titleId);
+    }
+    else if (query.userId) {
+      return this.titleService.giveUserTitle(query.userId, query.titleId);
+
+    }
+    else {
+      throw new BadRequestException("must specified target user");
+    }
+
   }
 
 
@@ -147,29 +153,33 @@ export class InternalTitlesController {
     summary: "revoke title from the user",
     description: "ADMIN and DEVELOPER role"
   })
-  @ApiQuery({
-    name: "userId",
-    required: true,
-    type: String,
-    description: "the target User to revoke the title"
-  })
-  @ApiQuery({
-    name: "titleId",
-    required: true,
-    type: String,
-    description: "the title you want to revoke from the target user"
-  })
   @Delete('revoke')
   @HttpCode(HttpStatus.NO_CONTENT)
   @UseGuards(RolesGuard)
   @Roles(Role.ADMIN, Role.DEVELOPER)
   async revokeUserTitle(
     @Req() req: any,
-    @Query('userId', ParseUUIDPipe) userId: string,
-    @Query('titleId', ParseUUIDPipe) titleId: string,
+    @Query(new ZodQueryValidationPipe(zodQueryGiveTitleSchema)) query: QueryGiveTitleDto
   ) {
 
-    await this.titleService.revokeTitleFromUser(userId, titleId);
+    if (query.email) {
+      const foundUser = await this.userService.findByEmail(query.email);
+
+      return this.titleService.revokeTitleFromUser(foundUser.id, query.titleId);
+    }
+    else if (query.tagId) {
+      const foundUser = await this.userService.findByTagId(query.tagId);
+
+      return this.titleService.revokeTitleFromUser(foundUser.id, query.titleId);
+    }
+    else if (query.userId) {
+      return this.titleService.revokeTitleFromUser(query.userId, query.titleId);
+
+    }
+    else {
+      throw new BadRequestException("must specified target user");
+    }
+
   }
 
 

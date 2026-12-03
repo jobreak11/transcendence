@@ -1,4 +1,4 @@
-import { HttpException, HttpStatus, Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
+import { ConflictException, HttpException, HttpStatus, Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { dbSchema } from "../../../infrastructure/drizzle/schema/schema.js";
 import { DRIZZLE } from "../../../infrastructure/drizzle/drizzle.module.js";
@@ -243,12 +243,7 @@ export class AchievementsDatabaseService {
                 .returning();
 
             if (!result) {
-                throw logError(
-                    this.logger,
-                    "error from giveUserAchievement()",
-                    "insert to database failed with unknown error",
-                    HttpStatus.INTERNAL_SERVER_ERROR,
-                )
+                throw new ConflictException("user already have the achievement");
             }
 
             // then user title

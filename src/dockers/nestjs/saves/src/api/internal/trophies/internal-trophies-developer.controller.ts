@@ -20,6 +20,8 @@ import { TrophyDto } from "../../../infrastructure/drizzle/schema/throphies/trop
 import { optional } from "zod";
 import { ZodQueryValidationPipe } from "../../../pipes/ZodQueryValidationPipe.js";
 import { QueryLimitOffsetDto, zodQueryLimitOffsetSchema } from "../../../zod-schemas/zod-query-limit-offset.schema.js";
+import { QueryGiveTrophyDto, zodQueryGiveTrophySchema } from "./dtos/query-give-trophy.dto.js";
+import { UserService } from "../../../modules/user/user.service.js";
 
 @ApiTags('Trophies')
 @Controller('trophies/dev')
@@ -32,6 +34,7 @@ export class InternalTrophiesDeveloperController {
 
     constructor(
         private readonly internalTrophiesService: InternalTrophiesService,
+        private readonly userService: UserService
     ) {
 
     }
@@ -155,13 +158,34 @@ export class InternalTrophiesDeveloperController {
         summary: "for ADMIN and DEVELOPER role"
     })
     @Roles(Role.ADMIN, Role.DEVELOPER)
-    giveUserTrophy(
+    async giveUserTrophy(
         @Req() req: any,
-        @Query('targetUserId', ParseUUIDPipe) targetUserId: string,
-        @Query('targetTrophyId', ParseUUIDPipe) targetTrophyId: string
+        @Query(new ZodQueryValidationPipe(zodQueryGiveTrophySchema)) query: QueryGiveTrophyDto
     ): Promise<NewUserTrophyDto> {
 
-        return this.internalTrophiesService.giveUserTrophy(targetTrophyId, targetUserId)
+        if (query.email) {
+
+            const foundUser = await this.userService.findByEmail(query.email);
+
+            return this.internalTrophiesService.giveUserTrophy(query.trophyId, foundUser.id);
+
+        }
+        else if (query.tagId) {
+
+            const foundUser = await this.userService.findByTagId(query.tagId);
+
+            return this.internalTrophiesService.giveUserTrophy(query.trophyId, foundUser.id);
+
+        }
+        else if (query.userId) {
+
+            return this.internalTrophiesService.giveUserTrophy(query.trophyId, query.userId)
+        }
+        else {
+            throw new BadRequestException("must specified the target user");
+
+        }
+
     }
 
 
@@ -170,13 +194,32 @@ export class InternalTrophiesDeveloperController {
     })
     @Roles(Role.ADMIN, Role.DEVELOPER)
     @Delete('revoke')
-    revokeUserTrophy(
+    async revokeUserTrophy(
         @Req() req: any,
-        @Query('userId', ParseUUIDPipe) userId: string,
-        @Query('trophyId', ParseUUIDPipe) trophyId: string
+        @Query(new ZodQueryValidationPipe(zodQueryGiveTrophySchema)) query: QueryGiveTrophyDto
     ) {
-        
-        return this.internalTrophiesService.revokeUserTrophy(trophyId, userId);
+
+        if (query.email) {
+
+            const foundUser = await this.userService.findByEmail(query.email);
+
+            return this.internalTrophiesService.revokeUserTrophy(query.trophyId, foundUser.id);
+
+        }
+        else if (query.tagId) {
+
+            const foundUser = await this.userService.findByTagId(query.tagId);
+
+            return this.internalTrophiesService.revokeUserTrophy(query.trophyId, foundUser.id);
+
+        }
+        else if (query.userId) {
+
+            return this.internalTrophiesService.revokeUserTrophy(query.trophyId, query.userId)
+        }
+        else {
+            throw new BadRequestException("must specified the target user");
+        }
     }
 
     @ApiOperation({
