@@ -148,20 +148,6 @@ export default function AdminLayout({
     };
   }, [pathname]);
 
-  // Sign out via POST /api/auth/signout
-  const handleSignOut = async () => {
-    try {
-      await fetch("/api/auth/signout", {
-        method: "POST",
-        credentials: "include",
-      });
-    } catch {
-      // Ignore signout errors to keep console clean
-    } finally {
-      router.push("/login");
-    }
-  };
-
   // Filter navigation items based on the user's role
   const visibleNavItems = NAV_ITEMS.filter((item) =>
     userRole ? item.allowedRoles.includes(userRole) : false
@@ -261,12 +247,6 @@ export default function AdminLayout({
               <span>Profile</span>
             </Link>
 
-            <button
-              onClick={handleSignOut}
-              className="px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-900 hover:bg-rose-500/10 text-slate-300 hover:text-rose-400 border border-slate-800 hover:border-rose-500/30 transition"
-            >
-              Sign Out
-            </button>
           </div>
         </div>
 

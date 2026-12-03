@@ -53,7 +53,6 @@ POSTGRES_DB_PASSWORD_SECRET_FILENAME=db_password.txt
 POSTGRES_DATA_PATH=/var/lib/postgresql/data
 POSTGRES_EXPOSE_PORT=5432
 POSTGRES_DATA_DIR="./dockers/postgresql/data"
-POSTGRES_SYNCHRONIZE=true
 REDIS_DATA_DIR="./dockers/redis/data"
 REDIS_EXPOSE_PORT=2345
 

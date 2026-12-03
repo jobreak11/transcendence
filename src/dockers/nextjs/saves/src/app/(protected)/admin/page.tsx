@@ -354,15 +354,15 @@ export default function SysAdminOverviewPage() {
                 🔑 API Management
               </Link>
             )}
-            <Link
-              href="/admin/api-docs"
-              prefetch={false}
-              className="px-3.5 py-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 text-xs font-semibold border border-emerald-500/30 transition"
-            >
-              📖 API Docs
-            </Link>
             {isDevOrAbove && (
               <>
+                <Link
+                  href="/admin/api-docs"
+                  prefetch={false}
+                  className="px-3.5 py-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 text-xs font-semibold border border-emerald-500/30 transition"
+                >
+                  📖 API Docs
+                </Link>
                 <Link
                   href="/admin/adminer"
                   prefetch={false}
@@ -619,193 +619,193 @@ export default function SysAdminOverviewPage() {
             </Link>
           )}
 
-          {/* Internal API Documentation Card */}
-          <Link
-            href="/admin/api-docs"
-            prefetch={false}
-            className="group relative bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950/40 border border-slate-800 hover:border-emerald-500/60 rounded-2xl p-6 transition shadow-xl flex flex-col justify-between"
-          >
-            <div>
-              <div className="flex items-center justify-between">
-                <span className="px-3 py-1 rounded-lg text-xs font-semibold bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">
-                  Developer Portal
-                </span>
-                <span className="text-xs font-mono text-slate-400 group-hover:text-emerald-300 transition">
-                  /admin/api-docs →
-                </span>
-              </div>
-              <h2 className="text-xl font-bold text-white mt-4 group-hover:text-emerald-300 transition">
-                Internal API Documentation
-              </h2>
-              <p className="text-sm text-slate-400 mt-2">
-                Explore interactive OpenAPI/Swagger specifications, inspect DTO
-                schemas, and test internal backend endpoints directly.
-              </p>
-            </div>
-            <div className="mt-6 pt-4 border-t border-slate-800/80 flex items-center justify-between text-xs">
-              <span className="text-slate-400">
-                Spec Status:{" "}
-                <strong className="text-emerald-300">OpenAPI 3.0</strong>
-              </span>
-              <span className="font-semibold text-emerald-400 group-hover:underline">
-                Open API Docs
-              </span>
-            </div>
-          </Link>
-        </div>
-
-        {/* Infrastructure & DevOps Services Section */}
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-lg font-bold text-white">
-                Infrastructure & Monitoring Services
-              </h2>
-              <p className="text-xs text-slate-400">
-                Direct access to database administration, container logs,
-                cache/Redis state, and API specifications
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {isDevOrAbove && (
-              <>
-                {/* Adminer Button Card */}
-                <Link
-                  href="/admin/adminer"
-                  prefetch={false}
-                  className="group bg-gradient-to-br from-slate-900 to-blue-950/30 border border-slate-800 hover:border-blue-500/60 rounded-2xl p-5 transition shadow-lg flex flex-col justify-between"
-                >
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-blue-500/10 text-blue-300 border border-blue-500/30">
-                        Database GUI
-                      </span>
-                      <span className="text-xs font-mono text-slate-400 group-hover:text-blue-300 transition">
-                        /admin/adminer →
-                      </span>
-                    </div>
-                    <h3 className="text-base font-bold text-white mt-3 group-hover:text-blue-300 transition">
-                      🗄️ Adminer
-                    </h3>
-                    <p className="text-xs text-slate-400 mt-1.5">
-                      Inspect database tables, run SQL queries, and manage
-                      relational schemas.
-                    </p>
-                  </div>
-                  <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
-                    <span className="text-slate-500 font-mono">
-                      PostgreSQL / MySQL
-                    </span>
-                    <span className="font-semibold text-blue-400 group-hover:underline">
-                      Launch Adminer
-                    </span>
-                  </div>
-                </Link>
-
-                {/* Dozzle Button Card */}
-                <Link
-                  href="/admin/dozzle"
-                  prefetch={false}
-                  className="group bg-gradient-to-br from-slate-900 to-orange-950/30 border border-slate-800 hover:border-orange-500/60 rounded-2xl p-5 transition shadow-lg flex flex-col justify-between"
-                >
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-orange-500/10 text-orange-300 border border-orange-500/30">
-                        Container Logs
-                      </span>
-                      <span className="text-xs font-mono text-slate-400 group-hover:text-orange-300 transition">
-                        /admin/dozzle →
-                      </span>
-                    </div>
-                    <h3 className="text-base font-bold text-white mt-3 group-hover:text-orange-300 transition">
-                      📋 Dozzle
-                    </h3>
-                    <p className="text-xs text-slate-400 mt-1.5">
-                      Monitor real-time Docker container stdout/stderr logs and
-                      search error traces.
-                    </p>
-                  </div>
-                  <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
-                    <span className="text-slate-500 font-mono">
-                      Live Log Viewer
-                    </span>
-                    <span className="font-semibold text-orange-400 group-hover:underline">
-                      Launch Dozzle
-                    </span>
-                  </div>
-                </Link>
-
-                {/* RedisInsight Button Card */}
-                <Link
-                  href="/admin/redis-insight"
-                  prefetch={false}
-                  className="group bg-gradient-to-br from-slate-900 to-red-950/30 border border-slate-800 hover:border-red-500/60 rounded-2xl p-5 transition shadow-lg flex flex-col justify-between"
-                >
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-red-500/10 text-red-300 border border-red-500/30">
-                        Cache & Pub/Sub
-                      </span>
-                      <span className="text-xs font-mono text-slate-400 group-hover:text-red-300 transition">
-                        /admin/redis-insight →
-                      </span>
-                    </div>
-                    <h3 className="text-base font-bold text-white mt-3 group-hover:text-red-300 transition">
-                      ⚡ RedisInsight
-                    </h3>
-                    <p className="text-xs text-slate-400 mt-1.5">
-                      Browse Redis keys, TTLs, game lobby state, memory usage,
-                      and CLI commands.
-                    </p>
-                  </div>
-                  <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
-                    <span className="text-slate-500 font-mono">
-                      In-Memory Store
-                    </span>
-                    <span className="font-semibold text-red-400 group-hover:underline">
-                      Launch RedisInsight
-                    </span>
-                  </div>
-                </Link>
-              </>
-            )}
-
-            {/* Internal API Docs Button Card */}
+          {/* Internal API Documentation Card (DEVELOPER & ADMIN ONLY) */}
+          {isDevOrAbove && (
             <Link
               href="/admin/api-docs"
               prefetch={false}
-              className="group bg-gradient-to-br from-slate-900 to-emerald-950/30 border border-slate-800 hover:border-emerald-500/60 rounded-2xl p-5 transition shadow-lg flex flex-col justify-between"
+              className="group relative bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950/40 border border-slate-800 hover:border-emerald-500/60 rounded-2xl p-6 transition shadow-xl flex flex-col justify-between"
             >
               <div>
                 <div className="flex items-center justify-between">
-                  <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">
-                    API Reference
+                  <span className="px-3 py-1 rounded-lg text-xs font-semibold bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">
+                    Developer Portal
                   </span>
                   <span className="text-xs font-mono text-slate-400 group-hover:text-emerald-300 transition">
                     /admin/api-docs →
                   </span>
                 </div>
-                <h3 className="text-base font-bold text-white mt-3 group-hover:text-emerald-300 transition">
-                  📖 API Documentation
-                </h3>
-                <p className="text-xs text-slate-400 mt-1.5">
-                  View full REST API endpoints, request payloads, and
-                  authentication headers.
+                <h2 className="text-xl font-bold text-white mt-4 group-hover:text-emerald-300 transition">
+                  Internal API Documentation
+                </h2>
+                <p className="text-sm text-slate-400 mt-2">
+                  Explore interactive OpenAPI/Swagger specifications, inspect DTO
+                  schemas, and test internal backend endpoints directly.
                 </p>
               </div>
-              <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
-                <span className="text-slate-500 font-mono">
-                  Swagger / OpenAPI
+              <div className="mt-6 pt-4 border-t border-slate-800/80 flex items-center justify-between text-xs">
+                <span className="text-slate-400">
+                  Spec Status:{" "}
+                  <strong className="text-emerald-300">OpenAPI 3.0</strong>
                 </span>
                 <span className="font-semibold text-emerald-400 group-hover:underline">
-                  View Docs
+                  Open API Docs
                 </span>
               </div>
             </Link>
-          </div>
+          )}
         </div>
+
+        {/* Infrastructure & DevOps Services Section (DEVELOPER & ADMIN ONLY) */}
+        {isDevOrAbove && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-lg font-bold text-white">
+                  Infrastructure & Monitoring Services
+                </h2>
+                <p className="text-xs text-slate-400">
+                  Direct access to database administration, container logs,
+                  cache/Redis state, and API specifications
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {/* Adminer Button Card */}
+              <Link
+                href="/admin/adminer"
+                prefetch={false}
+                className="group bg-gradient-to-br from-slate-900 to-blue-950/30 border border-slate-800 hover:border-blue-500/60 rounded-2xl p-5 transition shadow-lg flex flex-col justify-between"
+              >
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-blue-500/10 text-blue-300 border border-blue-500/30">
+                      Database GUI
+                    </span>
+                    <span className="text-xs font-mono text-slate-400 group-hover:text-blue-300 transition">
+                      /admin/adminer →
+                    </span>
+                  </div>
+                  <h3 className="text-base font-bold text-white mt-3 group-hover:text-blue-300 transition">
+                    🗄️ Adminer
+                  </h3>
+                  <p className="text-xs text-slate-400 mt-1.5">
+                    Inspect database tables, run SQL queries, and manage
+                    relational schemas.
+                  </p>
+                </div>
+                <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
+                  <span className="text-slate-500 font-mono">
+                    PostgreSQL / MySQL
+                  </span>
+                  <span className="font-semibold text-blue-400 group-hover:underline">
+                    Launch Adminer
+                  </span>
+                </div>
+              </Link>
+
+              {/* Dozzle Button Card */}
+              <Link
+                href="/admin/dozzle"
+                prefetch={false}
+                className="group bg-gradient-to-br from-slate-900 to-orange-950/30 border border-slate-800 hover:border-orange-500/60 rounded-2xl p-5 transition shadow-lg flex flex-col justify-between"
+              >
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-orange-500/10 text-orange-300 border border-orange-500/30">
+                      Container Logs
+                    </span>
+                    <span className="text-xs font-mono text-slate-400 group-hover:text-orange-300 transition">
+                      /admin/dozzle →
+                    </span>
+                  </div>
+                  <h3 className="text-base font-bold text-white mt-3 group-hover:text-orange-300 transition">
+                    📋 Dozzle
+                  </h3>
+                  <p className="text-xs text-slate-400 mt-1.5">
+                    Monitor real-time Docker container stdout/stderr logs and
+                    search error traces.
+                  </p>
+                </div>
+                <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
+                  <span className="text-slate-500 font-mono">
+                    Live Log Viewer
+                  </span>
+                  <span className="font-semibold text-orange-400 group-hover:underline">
+                    Launch Dozzle
+                  </span>
+                </div>
+              </Link>
+
+              {/* RedisInsight Button Card */}
+              <Link
+                href="/admin/redis-insight"
+                prefetch={false}
+                className="group bg-gradient-to-br from-slate-900 to-red-950/30 border border-slate-800 hover:border-red-500/60 rounded-2xl p-5 transition shadow-lg flex flex-col justify-between"
+              >
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-red-500/10 text-red-300 border border-red-500/30">
+                      Cache & Pub/Sub
+                    </span>
+                    <span className="text-xs font-mono text-slate-400 group-hover:text-red-300 transition">
+                      /admin/redis-insight →
+                    </span>
+                  </div>
+                  <h3 className="text-base font-bold text-white mt-3 group-hover:text-red-300 transition">
+                    ⚡ RedisInsight
+                  </h3>
+                  <p className="text-xs text-slate-400 mt-1.5">
+                    Browse Redis keys, TTLs, game lobby state, memory usage,
+                    and CLI commands.
+                  </p>
+                </div>
+                <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
+                  <span className="text-slate-500 font-mono">
+                    In-Memory Store
+                  </span>
+                  <span className="font-semibold text-red-400 group-hover:underline">
+                    Launch RedisInsight
+                  </span>
+                </div>
+              </Link>
+
+              {/* Internal API Docs Button Card */}
+              <Link
+                href="/admin/api-docs"
+                prefetch={false}
+                className="group bg-gradient-to-br from-slate-900 to-emerald-950/30 border border-slate-800 hover:border-emerald-500/60 rounded-2xl p-5 transition shadow-lg flex flex-col justify-between"
+              >
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">
+                      API Reference
+                    </span>
+                    <span className="text-xs font-mono text-slate-400 group-hover:text-emerald-300 transition">
+                      /admin/api-docs →
+                    </span>
+                  </div>
+                  <h3 className="text-base font-bold text-white mt-3 group-hover:text-emerald-300 transition">
+                    📖 API Documentation
+                  </h3>
+                  <p className="text-xs text-slate-400 mt-1.5">
+                    View full REST API endpoints, request payloads, and
+                    authentication headers.
+                  </p>
+                </div>
+                <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
+                  <span className="text-slate-500 font-mono">
+                    Swagger / OpenAPI
+                  </span>
+                  <span className="font-semibold text-emerald-400 group-hover:underline">
+                    View Docs
+                  </span>
+                </div>
+              </Link>
+            </div>
+          </div>
+        )}
 
         {/* Live System Metrics Row */}
         <div
