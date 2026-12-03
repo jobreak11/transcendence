@@ -46,7 +46,7 @@ function AboutSection() {
     <section
       id="about"
       aria-labelledby="about-title"
-      className="flex min-h-screen w-full flex-col items-center justify-center px-6 py-16 text-center"
+      className="flex min-h-screen w-full flex-col items-center justify-center px-6 py-16 text-center bg-black"
     >
       <div className="flex w-full max-w-xl flex-col items-center gap-6">
         <Reveal>
