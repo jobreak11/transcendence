@@ -6,7 +6,7 @@ import {
 } from "./lib/constants";
 import { RefreshTokenSuccessDto } from "./types/dto";
 
-const publicPageRoute: string[] = ["/about", "/auth"];
+const publicPageRoute: string[] = ["/about", "/auth", "/privacy"];
 
 // Helper: Build a 302 redirect dynamically from Nginx forwarded headers (no hardcoded host/port)
 const createDynamicRedirect = (
