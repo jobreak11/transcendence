@@ -254,7 +254,10 @@ type LobbyChatMessage = {
   createdAtMs: number;
 };
 
-const CHAT_EMOJIS = ["😀", "😂", "👍", "❤️", "🔥", "🎉", "🙏", "👀"];
+const CHAT_EMOJIS = [
+  '😀', '😂', '🥹', '😎', '😭', '😡', '🤔', '🫡',
+  '👍', '👎', '🔥', '❤️', '🎉', '🙏', '👀', '💀',
+];
 
 function parseLobbyChatMessage(
   value: unknown,
@@ -566,27 +569,42 @@ function LobbyChat({ chatRoomId }: { chatRoomId: string }) {
             aria-label={t("chooseEmoji")}
             aria-expanded={showEmojis}
             onClick={() => setShowEmojis((visible) => !visible)}
-            className="rounded-md border border-white/15 px-3 py-2 hover:bg-white/10"
+            className="rounded-md border border-white/15 bg-black/40 px-3 py-2 text-lg leading-none transition hover:border-amber-300/60 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
           >
             😊
           </button>
           {showEmojis && (
-            <div className="absolute bottom-full right-0 mb-2 grid grid-cols-4 gap-1 rounded-md border border-white/15 bg-neutral-900 p-2 shadow-lg">
-              {CHAT_EMOJIS.map((emoji) => (
+            <div
+              role="dialog"
+              aria-label={t("chooseEmoji")}
+              className="absolute bottom-full right-0 z-20 mb-2 w-[268px] rounded-lg border border-amber-300/20 bg-neutral-950 p-2 shadow-2xl shadow-black"
+            >
+              <div className="mb-2 flex items-center justify-between px-1">
+                <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
+                  {t("chooseEmoji")}
+                </span>
                 <button
-                  key={emoji}
                   type="button"
-                  aria-label={t("addEmoji", { emoji })}
-                  onClick={() => {
-                    setMessageText((current) => current + emoji);
-                    setShowEmojis(false);
-                    inputRef.current?.focus();
-                  }}
-                  className="rounded p-1 text-lg hover:bg-white/10"
+                  aria-label={t("chooseEmoji")}
+                  onClick={() => setShowEmojis(false)}
+                  className="flex size-7 items-center justify-center rounded-md text-lg text-neutral-400 transition hover:bg-white/10 hover:text-white"
                 >
-                  {emoji}
+                  ×
                 </button>
-              ))}
+              </div>
+              <div className="grid grid-cols-6 gap-1">
+                {CHAT_EMOJIS.map((emoji) => (
+                  <button
+                    key={emoji}
+                    type="button"
+                    aria-label={t("addEmoji", { emoji })}
+                    onClick={() => insertEmoji(emoji)}
+                    className="flex aspect-square items-center justify-center rounded-md text-xl transition hover:scale-105 hover:bg-amber-300/15 focus-visible:outline-2 focus-visible:outline-amber-300"
+                  >
+                    {emoji}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
         </div>
