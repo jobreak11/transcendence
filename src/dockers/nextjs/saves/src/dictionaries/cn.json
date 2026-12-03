@@ -112,7 +112,8 @@
     "lobby": "大厅",
     "trophies": "奖杯",
     "nofriends": "还没好友，可以加一下哦",
-    "notrophies": "还没有奖杯"
+    "notrophies": "还没有奖杯",
+    "messageHere": ""
   },
 
   "auth": {
@@ -220,34 +221,34 @@
     "completeProfile": "完善个人资料"
   },
 
-  "friends": {
-    "loading": "",
-    "friends": "",
-    "requestSent": "",
-    "friendRequestSent": "",
-    "unableSendFriendRequest": "",
-    "friendRequestAccepted": "",
-    "unableAcceptFriendRequest": "",
-    "friendRequestRejected": "",
-    "unableRejectFriendRequest": "",
-    "pleaseWait": "",
-    "accept": "",
-    "reject": "",
-    "sending": "",
-    "addFriend": "",
-    "unableSendRequest": "",
-    "unableAcceptRequest": "",
-    "unableDeclineRequest": "",
-    "sentYouRequest": "",
-    "accepting": "",
-    "declining": "",
-    "friendRequestSentAnnouncement": "",
-    "friendsAnnouncement": "",
-    "unableLoadFriendRequests": "",
-    "friendRequests": "",
-    "loadingFriendRequests": "",
-    "noPendingRequests": "",
-    "unknownPlayer": ""
+ "friends": {
+    "loading": "正在加载…",
+    "friends": "好友",
+    "requestSent": "请求已发送",
+    "friendRequestSent": "好友请求已发送。",
+    "unableSendFriendRequest": "无法发送好友请求。",
+    "friendRequestAccepted": "已接受好友请求。",
+    "unableAcceptFriendRequest": "无法接受好友请求。",
+    "friendRequestRejected": "已拒绝好友请求。",
+    "unableRejectFriendRequest": "无法拒绝好友请求。",
+    "pleaseWait": "请稍候…",
+    "accept": "接受",
+    "reject": "拒绝",
+    "sending": "正在发送…",
+    "addFriend": "添加好友",
+    "unableSendRequest": "无法发送请求。",
+    "unableAcceptRequest": "无法接受请求。",
+    "unableDeclineRequest": "无法拒绝请求。",
+    "sentYouRequest": "向你发送了好友请求",
+    "accepting": "正在接受…",
+    "declining": "正在拒绝…",
+    "friendRequestSentAnnouncement": "好友请求已发送。",
+    "friendsAnnouncement": "你已和这位玩家成为好友。",
+    "unableLoadFriendRequests": "无法加载好友请求。",
+    "friendRequests": "好友请求",
+    "loadingFriendRequests": "正在加载好友请求…",
+    "noPendingRequests": "暂无待处理的好友请求。",
+    "unknownPlayer": "玩家"
   },
 
   "history": {
@@ -602,4 +603,5 @@
       ]
     }
   }
+ 
 }

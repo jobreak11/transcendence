@@ -111,7 +111,8 @@
     "lobby": "Lobby",
     "trophies": "Trophies",
     "nofriends": "No friends yet",
-    "notrophies": "No trophies unlocked yet"
+    "notrophies": "No trophies unlocked yet",
+    "messageHere": "Type a message..."
   },
 
   "auth": {
@@ -337,7 +338,7 @@
     "format": "Format",
     "startingStack": "Starting Stack",
     "searchingRankedMatch": "Searching for a ranked match…",
-    "joined": "Joined",
+    "joined": "Join",
     "beginner": "Beginner",
     "pro": "Pro",
     "turbo": "Turbo",
