@@ -221,7 +221,7 @@
     "completeProfile": "完善个人资料"
   },
 
-  "friends": {
+ "friends": {
     "loading": "正在加载…",
     "friends": "好友",
     "requestSent": "请求已发送",
@@ -603,4 +603,5 @@
       ]
     }
   }
+ 
 }
